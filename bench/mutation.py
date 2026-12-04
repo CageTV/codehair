@@ -210,6 +210,24 @@ def _m_pap010(root):
                          "currently loaded.")
 
 
+# ---- secrets: the "keys" are assembled at run time so this file holds no string a secret scanner would flag.
+
+def fake_github_token():
+    return "gh" + "p_" + "aB3dE5gH7jK9" * 3
+
+
+def _m_sec001(root):
+    fixtures.write(root, "config.ini", ("[Net]\nuser=me\ntoken=" + fake_github_token() + "\n").encode("ascii"))
+
+
+def _m_sec002(root):
+    fixtures.write(root, ".env", b"MODE=release\n")
+
+
+def _m_sec003(root):
+    fixtures.write(root, "readme.txt", b"Built in C:\\Users\\RealPerson\\Desktop\\build\r\n")
+
+
 def _m_nif001(root):
     fixtures.write(root, "meshes/test.nif", fixtures.NIF + b"\x0aPreWEAPON" + b"\0" * 4)
     return {"cfg": {"target": "vr"}}
@@ -256,6 +274,7 @@ CASES = {
     "CH-PLG-004": _m_plg004, "CH-PLG-005": _m_plg005,
     "CH-SCR-001": _m_scr001, "CH-SCR-002": _m_scr002, "CH-SCR-003": _m_scr003,
     "CH-SCR-004": _m_scr004,
+    "CH-SEC-001": _m_sec001, "CH-SEC-002": _m_sec002, "CH-SEC-003": _m_sec003,
     "CH-PAP-001": _m_pap001, "CH-PAP-002": _m_pap002, "CH-PAP-003": _m_pap003, "CH-PAP-004": _m_pap004,
     "CH-PAP-005": _m_pap005, "CH-PAP-006": _m_pap006, "CH-PAP-007": _m_pap007, "CH-PAP-008": _m_pap008,
     "CH-PAP-009": _m_pap009, "CH-PAP-010": _m_pap010,

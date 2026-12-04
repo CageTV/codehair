@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — secrets and personal data
+
+- **New rules `CH-SEC-001..003`**: a credential in a file (vendor token formats anywhere, including binary strings; a
+  high-entropy value assigned to an api_key/secret/token/password name in text), a file that holds credentials by its
+  name, and a personal Windows path. The two credential rules are blockers, are never filed as pre-existing under a
+  baseline, and never print the secret (first four characters and length only).
+- **New command `codehair scan <folder|zip>`** runs only the CH-SEC family, with no baseline or plugin work, for an
+  app's source tree or a mod folder before it is committed or shipped.
+- Config key `allow_secrets` (path globs); `Context` option `only` (rule id prefixes) limits a run.
+- 39 rules, all covered by the mutation gate; 76 tests. Fixtures assemble their fake keys at run time.
+
 ## 0.5.0 — the default gate is major
 
 - **Breaking: `--fail-on` now defaults to `major`** (was `blocker`). A provable defect (DEFINITE Papyrus finding,

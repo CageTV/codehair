@@ -27,7 +27,9 @@ from dataclasses import replace
 # CH-CLM-001 compares the package's claim with --expect-version: bump the release and forget the
 # Info.xml, and the file is byte-identical while the mismatch is brand new. Scoping that out would
 # hide the exact mistake the rule exists to catch.
-NEVER_PRE_EXISTING = frozenset({"CH-CLM-001"})
+# A credential is never "somebody else's old problem" either: an unchanged file that holds a key is still a
+# key in every download, and the fix (rotate it) is this release's to make.
+NEVER_PRE_EXISTING = frozenset({"CH-CLM-001", "CH-SEC-001", "CH-SEC-002"})
 
 
 def classify(findings, diff, package_paths_lower):

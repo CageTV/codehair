@@ -155,6 +155,22 @@ RULES = {rule.id: rule for rule in (
        "script in the package asks for that plugin unguarded. Info when every call is guarded",
        "the log, joined to the GetFormFromFile calls in the package"),
 
+    # ---------------------------------------------------------------- secrets
+    _r("CH-SEC-001", "Credential in a package file", "blocker", "MEASURED", 0,
+       "a file holds a token in a vendor format (GitHub, AWS, Google, Slack, OpenAI/Anthropic, Stripe, Discord, "
+       "a JWT, a private-key block), or a text file assigns a long high-entropy value to a name containing "
+       "api_key, secret, token, password, bearer or nexus_key. Never pre-existing and never printed in full: a "
+       "published key is leaked and must be rotated",
+       "every file under 16 MB except images, meshes, audio and archives; binaries by their ASCII strings"),
+    _r("CH-SEC-002", "File that holds credentials by its name", "blocker", "MEASURED", 0,
+       "a file is named .env, *.pem, *.key, *.pfx, id_rsa, credentials.json, secrets.*, .npmrc, .netrc, "
+       "*apikey* or nexus*key*. allow_secrets lists the exceptions",
+       "entry names"),
+    _r("CH-SEC-003", "Personal Windows path inside a file", "minor", "MEASURED", 0,
+       "a file contains X:\\Users\\<name> where <name> is not a placeholder (user, you, public, ...). A DLL's "
+       "PDB path and a log excerpt are the usual carriers",
+       "the same files as CH-SEC-001"),
+
     # ---------------------------------------------------------------- meshes
     _r("CH-NIF-001", "VR-breaking skeleton node name in a mesh", "major", "READ", 0,
        "a .nif contains the ASCII name PreWEAPON or PreSHIELD; on VR the skeleton validator "

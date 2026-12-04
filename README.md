@@ -13,12 +13,12 @@ python -m codehair verify TestMod/ --baseline SHIPPED-MANIFEST.json --expect-ver
 ```
 
 ```
-CodeHair 0.5.0 - verification report
+CodeHair 0.6.0 - verification report
 package   : C:/releases/TestMod
             11 files (48.2 KiB), 2 plugin(s), 1 compiled script(s), 1 mesh(es)
 baseline  : SHIPPED-MANIFEST.json
 changes   : 1 changed, 3 new, 0 removed, 7 unchanged
-checks    : 36 rules ran, 2 could not check
+checks    : 39 rules ran, 2 could not check
 
 BLOCKER (1)
   CH-PLG-002  Master neither vanilla, shipped, nor declared: Requiem.esp  TestMod.esp  [MEASURED]
@@ -80,7 +80,7 @@ python bench/run_bench.py bench/labels.jsonl        # accuracy, once releases ar
 Exit 3 is not a pass. It is the honest answer when part of the review never happened, and
 `--strict` is how a release gate asks for it.
 
-## What Tier 0 checks (36 rules)
+## What Tier 0 checks (39 rules)
 
 Package: unsafe paths, case-only collisions, shipped native source, build artefacts, junk files,
 FOMOD sources that resolve to nothing, FOMOD destinations that escape `Data/`, an empty package,
@@ -99,6 +99,29 @@ file the baseline had that this package dropped.
 
 The catalogue with severities, evidence and *what makes each rule go red* is
 [docs/RULES.md](docs/RULES.md) (generated from `codehair/rules.py`).
+
+## Secrets and personal data (CH-SEC-001..003)
+
+An API key inside a published mod or app cannot be taken back, so this family is part of every `verify` and also has
+its own command for a source tree you are about to commit:
+
+```
+python -m codehair scan MyApp/            # a folder, a zip, a mod, an app's source; CH-SEC only, no baseline needed
+```
+
+- `CH-SEC-001` **blocker**: a token in a vendor format (GitHub, AWS, Google, Slack, OpenAI/Anthropic, Stripe, Discord,
+  a JWT, a private-key block) anywhere, including the strings of a DLL or `.pex`; or, in a text file, a long
+  high-entropy value assigned to a name like `api_key`, `secret`, `token`, `password`, `bearer`, `nexus_key`.
+  Placeholders (`YOUR_KEY_HERE`, `test`, `${VAR}`) and low-entropy values do not count.
+- `CH-SEC-002` **blocker**: a file that is a credential store by its name (`.env`, `*.pem`, `id_rsa`, `credentials.json`,
+  `*apikey*`, `nexus*key*`, `.npmrc`, `.netrc`).
+- `CH-SEC-003` minor: a personal Windows path (`C:/Users/<your account>/...` in either slash style), the usual PDB-path leak in a DLL.
+
+The report never prints a secret: it gives the file, the line, the kind, and the first four characters and the length.
+These findings are **never "pre-existing"** under `--baseline`: a key in an unchanged file is still in every download.
+If one fires, remove it **and rotate the key**; assume anything that reached a public package or repo is leaked.
+`allow_secrets` (path globs) in `codehair.json` lists a deliberate exception. The `.git` folder is not scanned (a note
+says so); history needs `git log -p -S<first characters of the key>`.
 
 ## Papyrus and plugin bindings (CH-PAP-001..010, CH-SCR-004)
 
@@ -144,6 +167,7 @@ Only the facts a rule cannot guess:
   "papyrus_log": null,
   "load_order_dir": null,
   "papyrus": true,
+  "allow_secrets": [],
   "allowed_source_dirs": ["scripts/source"],
   "ignore": ["textures/*.psd"],
   "fail_on": "major"
@@ -164,8 +188,8 @@ instead of major. Leave it unset for a release gate, where a master nobody ships
 
 - **Not a verdict on the game.** Author-tested behaviour outranks any file read. Tier 0 findings
   are file facts; nothing here is a claim about what happens in Skyrim.
-- **Not complete.** 36 rules is a floor, not a ceiling: read the *Could not check* section every
-  run. A clean exit 0 means "none of these 36 rules objected", never "this mod is correct".
+- **Not complete.** 39 rules is a floor, not a ceiling: read the *Could not check* section every
+  run. A clean exit 0 means "none of these 39 rules objected", never "this mod is correct".
 - **Not an accuracy claim.** No release has been labelled yet, so precision and recall are
   **unmeasured** — see [docs/ACCURACY.md](docs/ACCURACY.md).
 
@@ -178,7 +202,7 @@ codehair/            the engine (stdlib only)
   config.py          codehair.json
   inventory.py       a folder or zip as entries + reads (never extracts)
   esp.py             independent read-only TES5 parser (adapted from the toolkit)
-  checks/            packaging, plugins, content, baseline, papyrus (CH-PAP-*, CH-SCR-004)
+  checks/            packaging, plugins, content, baseline, papyrus (CH-PAP-*, CH-SCR-004), secrets (CH-SEC-*)
   vendor/            mod_issue_finder.py, the Papyrus finder, run as a subprocess
   report.py          terminal / Markdown / JSON
   cli.py             verify, manifest, rules, explain

@@ -64,7 +64,10 @@ def run_all(ctx):
     from ..rules import RULES
 
     findings, notes, rules_run = [], [], 0
+    only = ctx.opt("only")
     for rule_id in RULES:
+        if only and not rule_id.startswith(tuple(only)):
+            continue
         fn = REGISTRY.get(rule_id)
         if fn is None:
             notes.append(Note(rule_id, "no check is registered for this rule (engine bug)"))
@@ -85,4 +88,4 @@ def run_all(ctx):
     return findings, notes, rules_run
 
 
-from . import packaging, plugins, content, baseline, papyrus  # noqa: E402,F401  (registration side effects)
+from . import packaging, plugins, content, baseline, papyrus, secrets  # noqa: E402,F401  (registration side effects)

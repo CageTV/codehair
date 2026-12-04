@@ -59,11 +59,11 @@ class Package:
         }
 
 
-def open_package(path):
+def open_package(path, hashes=True):
     """Open a folder or a .zip/.bsa-agnostic archive as a Package. Read-only, never extracts."""
     abspath = os.path.abspath(path)
     if os.path.isdir(abspath):
-        return _folder(abspath)
+        return _folder(abspath, hashes)
     if os.path.isfile(abspath) and zipfile.is_zipfile(abspath):
         return _zip(abspath)
     raise PackageError("not a folder or a readable zip archive: {}".format(path))
@@ -73,7 +73,7 @@ def _hash_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _folder(root):
+def _folder(root, hashes=True):
     entries = []
     for base, dirs, files in os.walk(root):
         dirs.sort()
@@ -82,6 +82,13 @@ def _folder(root):
             if os.path.islink(full):
                 continue
             rel = os.path.relpath(full, root).replace(os.sep, "/")
+            if not hashes:
+                # a scan that never compares bytes with a baseline does not need a digest of every file
+                try:
+                    entries.append(Entry(rel, os.path.getsize(full), ""))
+                except OSError:
+                    pass
+                continue
             h = hashlib.sha256()
             size = 0
             with open(full, "rb") as f:

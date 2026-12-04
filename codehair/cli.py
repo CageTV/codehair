@@ -40,7 +40,7 @@ def _emit(path, text):
 
 def _verify(args):
     try:
-        package = inventory.open_package(args.package)
+        package = inventory.open_package(args.package, hashes=not getattr(args, "only", None))
     except inventory.PackageError as exc:
         return _fail(str(exc))
     try:
@@ -65,7 +65,8 @@ def _verify(args):
             return _fail("baseline {}: {}".format(args.baseline, exc))
 
     ctx = Context(package, cfg, baseline, {"expect_version": args.expect_version,
-                                           "papyrus_log": cfg.get("papyrus_log")})
+                                           "papyrus_log": cfg.get("papyrus_log"),
+                                           "only": getattr(args, "only", None)})
     findings, notes, rules_run = run_all(ctx)
 
     # Tier 1: with a baseline, only what changed gates the release -- file level, and record level
@@ -193,6 +194,19 @@ def build_parser():
     v.add_argument("--markdown", help="write a PR-ready Markdown report here")
     v.add_argument("-q", "--quiet", action="store_true", help="only the JSON/Markdown, no terminal report")
     v.set_defaults(func=_verify)
+
+    s = sub.add_parser("scan", help="secrets and personal-data scan only (CH-SEC-*): a mod folder, a zip, or an "
+                                    "app's source tree, before it is committed or shipped")
+    s.add_argument("package")
+    s.add_argument("--config", help="codehair.json (allow_secrets, ignore)")
+    s.add_argument("--fail-on", choices=("blocker", "major", "minor", "none"), help="default: major")
+    s.add_argument("--strict", action="store_true", help="exit 3 when a file could not be scanned")
+    s.add_argument("--json", help="write the machine report here")
+    s.add_argument("--markdown", help="write a Markdown report here")
+    s.add_argument("-q", "--quiet", action="store_true")
+    s.set_defaults(func=_verify, only=["CH-SEC"], baseline=None, expect_version=None, mods_root=None,
+                   papyrus_log=None, champollion=None, load_order_dir=None, no_papyrus=True, profile="installed",
+                   target=None, lines=False)
 
     m = sub.add_parser("manifest", help="write the baseline manifest for this package")
     m.add_argument("package")

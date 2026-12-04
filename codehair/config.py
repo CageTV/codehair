@@ -38,6 +38,7 @@ DEFAULTS = {
     "allowed_source_dirs": ["scripts/source"],
     # fnmatch patterns, relative to the package root.
     "ignore": [],
+    "allow_secrets": [],
     # Papyrus review (CH-PAP-*): False switches the whole family off, and says so as a Note-free skip.
     "papyrus": True,
     # Champollion.exe, for CH-SCR-004 and for packages that ship only .pex (else $CHAMPOLLION / PATH).
@@ -68,7 +69,7 @@ def _check(cfg):
     if cfg["fail_on"] not in ("blocker", "major", "minor", "none"):
         raise ConfigError("fail_on must be blocker, major, minor or none")
     for key in ("known_masters", "declared_masters", "private_plugins", "allowed_source_dirs", "ignore",
-                "official_master_patterns"):
+                "official_master_patterns", "allow_secrets"):
         if not isinstance(cfg[key], list) or not all(isinstance(v, str) for v in cfg[key]):
             raise ConfigError("{} must be a list of strings".format(key))
     cfg["allowed_source_dirs"] = [d.strip("/").lower() for d in cfg["allowed_source_dirs"]]
