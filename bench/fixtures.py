@@ -38,14 +38,33 @@ def record(typ, formid, body, flags=0):
             + struct.pack("<HHHH", 44, 0, 0, 0) + body)
 
 
+def _wstr(text):
+    raw = text.encode("utf-8")
+    return struct.pack("<H", len(raw)) + raw
+
+
+def vmad(scripts):
+    """A VMAD payload (version 5, object format 2). `scripts` = [(script, [(property, formid)])]: every
+    property is an object property, and formid 0 is the unbound (null) value."""
+    out = struct.pack("<HHH", 5, 2, len(scripts))
+    for name, props in scripts:
+        out += _wstr(name) + b"\x00" + struct.pack("<H", len(props))
+        for pname, formid in props:
+            out += _wstr(pname) + bytes([1, 1]) + struct.pack("<HhI", 0, -1, formid)
+    return out
+
+
 def plugin(masters=("Skyrim.esm", "Update.esm"), records=(), flags=0):
     body = subrec(b"HEDR", struct.pack("<fII", 1.7, len(records), 0x800))
     for master in masters:
         body += subrec(b"MAST", master.encode("ascii") + b"\0") + subrec(b"DATA", b"\0" * 8)
     data = record(b"TES4", 0, body, flags=flags)
-    for formid, edid in records:
-        data += record(b"WEAP", formid,
-                       subrec(b"EDID", edid.encode("ascii") + b"\0") + subrec(b"DATA", b"\0" * 8))
+    for item in records:
+        formid, edid = item[0], item[1]
+        body = subrec(b"EDID", edid.encode("ascii") + b"\0")
+        if len(item) > 2:                       # (formid, edid, vmad payload): a record with scripts attached
+            body += subrec(b"VMAD", item[2])
+        data += record(b"WEAP", formid, body + subrec(b"DATA", b"\0" * 8))
     return data
 
 

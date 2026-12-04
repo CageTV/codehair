@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 — the Papyrus review joins the gate
+
+- **Ten new rules, `CH-PAP-001..010`**, run by the vendored `mod-issue-finder` (1.1.1): unbound properties (and the
+  ones used with no None check), a plugin binding a property the script lacks, soft `GetFormFromFile`, wait loops,
+  timers, storage growth, and two rules that read what the engine itself logged (`--papyrus-log`). DEFINITE maps to
+  major, LIKELY to minor, REVIEW to info; findings are grouped per script and message.
+- **`CH-SCR-004` is real**: each `.pex` is decompiled with Champollion and its properties, functions and events are
+  compared with the `.psc` beside it. Event and Function are one kind (Champollion prints handlers as functions) and
+  the compiler-made `OnBeginState`/`OnEndState` are ignored. No Champollion is a Note, never a pass.
+- **Fixed: FOMOD sources were resolved against `fomod/` instead of the package root**, so a root-level `README.txt` or
+  `LICENSE.txt` was reported as a missing source (a false BLOCKER on real releases). The test fixture had been built to
+  match the bug; both are corrected and a regression test pins it.
+- New options: `--papyrus-log`, `--champollion`, `--load-order-dir`, `--no-papyrus`; config keys `champollion`,
+  `papyrus_log`, `load_order_dir`, `papyrus`.
+- Zips are extracted for this family only for plugins, scripts and archives, entry by entry, to a scratch folder.
+- 36 rules, all covered by the mutation gate; 64 tests.
+
 ## 0.3.0 — record-level scope
 
 **Breaking: `codehair.manifest/1` → `codehair.manifest/2`.** The manifest now carries a body

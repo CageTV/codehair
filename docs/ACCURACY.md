@@ -30,7 +30,7 @@ which is not 100%.
 
 | Claim | Status |
 |---|---|
-| Every Tier 0 rule fires for a mutation designed to trip it (26/26) | **measured** by `bench/mutation.py` |
+| Every Tier 0 rule fires for a mutation designed to trip it (36/36) | **measured** by `bench/mutation.py` |
 | A clean package produces zero findings | **measured** on the synthetic fixture and its tests |
 | Precision/recall on real releases | **unmeasured** — no labelled corpus |
 | "Finds most real problems" | **not claimable** at any tier without the corpus |

@@ -133,7 +133,81 @@ def _m_scr003(root):
 
 
 def _m_scr004(root):
-    return {}  # the note is produced by any .pex; the clean fixture already has one
+    # No real compiled script ships in the fixture, so the decompiler is replaced by one that reports a
+    # function the source does not declare: the comparison itself is what is under test.
+    return {"decompiler": lambda exe, pex, out: "Scriptname TestScript\nFunction OnlyInTheCompiledScript()\nEndFunction\n",
+            "cfg": {"champollion": sys.executable}}
+
+
+# ---- Papyrus / plugin-binding rules (CH-PAP-*): real scripts and real VMAD bytes, run through the vendored finder.
+
+def _psc(root, name, body, parent="Form"):
+    head = "Scriptname {}{}".format(name, " extends " + parent if parent else "")
+    fixtures.write(root, "Scripts/Source/{}.psc".format(name), "{}\n\n{}\n".format(head, body).encode("ascii"))
+
+
+def _bind(root, script, props, extra=()):
+    """Replace TestMod.esp with one that attaches `script` (with `props` = [(name, formid)]) to a record."""
+    fixtures.write(root, "TestMod.esp", fixtures.plugin(
+        records=[(0x02000800, "TestSword", fixtures.vmad([(script, list(props))] + list(extra)))]))
+
+
+def _m_pap001(root):
+    _psc(root, "PapUnbound", "Form property Chest auto\n\nfunction Use()\n    Debug.Trace(\"x\")\nendFunction")
+    _bind(root, "PapUnbound", [("Chest", 0)])
+
+
+def _m_pap002(root):
+    # Use() is called from an event, so the unguarded call is reachable (a function nothing calls is only REVIEW).
+    _psc(root, "PapUnguarded", "Form property Chest auto\n\nEvent OnInit()\n    Use()\nEndEvent\n\n"
+                               "function Use()\n    Debug.Trace(Chest.GetName())\nendFunction")
+    _bind(root, "PapUnguarded", [("Chest", 0)])
+
+
+def _m_pap003(root):
+    # No `extends`: A3 only speaks when the WHOLE extends chain is shipped, and a base type is not.
+    _psc(root, "PapStale", "Form property Real auto\n\nfunction Use()\n    Debug.Trace(\"x\")\nendFunction", parent=None)
+    _bind(root, "PapStale", [("Real", 0x02000800), ("Ghost", 0x02000800)])
+
+
+def _m_pap004(root):
+    _psc(root, "PapSoft", "Form function Fetch()\n    return Game.GetFormFromFile(0x800, \"SomeOtherMod.esp\")\nendFunction")
+
+
+def _m_pap005(root):
+    _psc(root, "PapWait", "bool flag = true\n\nfunction WaitForFlag()\n    int i = 0\n    while flag && i < 50\n"
+                          "        Utility.Wait(0.1)\n        i += 1\n    endWhile\n    Debug.Trace(\"carried on\")\nendFunction")
+
+
+def _m_pap006(root):
+    _psc(root, "PapTight", "bool busy = false\n\nfunction Tight()\n    while busy\n    endWhile\nendFunction")
+
+
+def _m_pap007(root):
+    _psc(root, "PapTimer", "Event OnInit()\n    RegisterForSingleUpdate(5.0)\nEndEvent")
+
+
+def _m_pap008(root):
+    _psc(root, "PapStore", "function Remember()\n    StorageUtil.SetIntValue(none, \"PapKey\", 1)\nendFunction")
+
+
+def _logged(root, line):
+    log = os.path.join(os.path.dirname(root), "Papyrus.0.log")
+    with open(log, "w", encoding="utf-8", newline="\n") as f:
+        f.write(line + "\n")
+    return {"papyrus_log": log}
+
+
+def _m_pap009(root):
+    _psc(root, "PapLogged", "Form property NeverBound auto\n\nfunction Use()\n    Debug.Trace(\"x\")\nendFunction")
+    return _logged(root, "[12/03/2026 - 10:00:00AM] error: Property NeverBound on script PapLogged attached to  "
+                         "(05001234) cannot be bound because <nullptr form> (05001299) is not the right type")
+
+
+def _m_pap010(root):
+    _psc(root, "PapSoft", "Form function Fetch()\n    return Game.GetFormFromFile(0x800, \"SomeOtherMod.esp\")\nendFunction")
+    return _logged(root, "[12/03/2026 - 10:00:00AM] error: File \"SomeOtherMod.esp\" does not exist or is not "
+                         "currently loaded.")
 
 
 def _m_nif001(root):
@@ -182,20 +256,32 @@ CASES = {
     "CH-PLG-004": _m_plg004, "CH-PLG-005": _m_plg005,
     "CH-SCR-001": _m_scr001, "CH-SCR-002": _m_scr002, "CH-SCR-003": _m_scr003,
     "CH-SCR-004": _m_scr004,
+    "CH-PAP-001": _m_pap001, "CH-PAP-002": _m_pap002, "CH-PAP-003": _m_pap003, "CH-PAP-004": _m_pap004,
+    "CH-PAP-005": _m_pap005, "CH-PAP-006": _m_pap006, "CH-PAP-007": _m_pap007, "CH-PAP-008": _m_pap008,
+    "CH-PAP-009": _m_pap009, "CH-PAP-010": _m_pap010,
     "CH-NIF-001": _m_nif001, "CH-NIF-002": _m_nif002,
     "CH-CLM-001": _m_clm001, "CH-CLM-002": _m_clm002,
     "CH-BL-001": _m_bl001, "CH-BL-002": _m_bl002,
 }
 
 # Rules whose expected outcome is a "could not check" Note, not a finding.
-NOTE_RULES = {"CH-SCR-004"}
+NOTE_RULES = set()
 
 
-def _run(path, cfg_overrides=None, expect_version=None, baseline=None):
+def _run(path, cfg_overrides=None, expect_version=None, baseline=None, papyrus_log=None, decompiler=None):
+    from codehair.checks import papyrus
     package = inventory.open_package(path)
-    cfg = config.load(None, {"target": cfg_overrides.get("target") if cfg_overrides else None,
-                             "private_plugins": (cfg_overrides or {}).get("private_plugins")})
-    findings, notes, _ = run_all(Context(package, cfg, baseline, {"expect_version": expect_version}))
+    overrides = dict(cfg_overrides or {})
+    cfg = config.load(None, {"target": overrides.get("target"), "private_plugins": overrides.get("private_plugins"),
+                             "champollion": overrides.get("champollion")})
+    real = papyrus._decompile
+    if decompiler is not None:
+        papyrus._decompile = decompiler
+    try:
+        findings, notes, _ = run_all(Context(package, cfg, baseline, {"expect_version": expect_version,
+                                                                      "papyrus_log": papyrus_log}))
+    finally:
+        papyrus._decompile = real
     return findings, notes
 
 
@@ -223,7 +309,8 @@ def run(verbose=False):
         baseline = opts.get("baseline")
         package = inventory.open_package(path)
         findings, notes = _run(path, opts.get("cfg"), opts.get("expect_version"),
-                               baseline(package) if baseline else None)
+                               baseline(package) if baseline else None, opts.get("papyrus_log"),
+                               opts.get("decompiler"))
         hit = (rid in {n.rule for n in notes}) if rid in NOTE_RULES else (rid in {f.rule for f in findings})
         if not hit:
             problems.append("{} did not fire for its own mutation".format(rid))

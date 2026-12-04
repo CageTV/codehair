@@ -46,6 +46,14 @@ everything on an unchanged file is under `pre_existing.findings`. A `/1` consume
 `findings` still gets a correct answer *for a scoped run* only if it reads `pre_existing` too --
 which is why this is a major bump and not a new field.
 
+## Checks that need files on disk
+
+`checks/papyrus.py` is the one place that writes anything: `workdir(ctx)` returns the package folder in place, or a
+scratch folder holding only the plugins, scripts and archives of a zip (every entry passes the CH-PKG-001 path test,
+the folder is removed at exit). The finder runs as a **subprocess** (`vendor/mod_issue_finder.py`) so its globals,
+printing and exits never reach this process; its `findings.json` is mapped to `Finding`s. A decompiler failure,
+a missing Champollion, a timeout or a gap the finder names becomes a Note, never a clean pass.
+
 ## Where a check may look
 
 A check reads the package through `Context.entries()` (which applies `ignore`) and
@@ -59,7 +67,7 @@ about files, not about a running game.
 |---|---|---|
 | 1 | `scope.py` (shipped): file- and record-level baseline scope; next `diff.py`: subrecord level | `report` gains a pre-existing section, `result.scope` and a records line; `CH-SCR-004` still a Note |
 | 1 | `spriggit.py` (shipped): line pointers, `verify --lines`; next: baseline serialization so the subrecord that *changed* can be named | `Finding.line`, `report` prints `file:line` |
-| 1 | `decompile.py`: Champollion wrapper + `.pex` vs `.psc` | `CH-SCR-004` stops being a Note |
+| 1 | `checks/papyrus.py` (shipped in 0.4.0): Champollion wrapper, `.pex` vs `.psc` by declarations (`CH-SCR-004`), and the vendored Papyrus finder as `CH-PAP-001..010`. Next: a decompiled-text diff against the baseline | a Note only when Champollion is missing |
 | 1 | `bsa.py`: read BSA/BA2 to answer loose-vs-archived | new rule `CH-PKG-010` |
 | 2 | `surface/`: Action, comment renderer, fingerprints | `report.render_markdown` gains fingerprints |
 | 3 | `service/`: queue + storage + auth | nothing in `codehair/` except a job entry point |

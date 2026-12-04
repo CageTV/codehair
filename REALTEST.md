@@ -1,8 +1,6 @@
 # Real-world test bench
 
-This is a working copy of **CodeHair 0.3.0** (snapshot of `Skyrim-Claude Code Modder's Toolkit/CodeHair`)
-plus one script, `realtest.py`, that runs it against packages from a live modlist. It is here so the
-tool can be tried on real mods without touching the toolkit or the game install.
+`realtest.py` runs CodeHair against packages from a live modlist, so the tool can be tried on real mods without touching the game install.
 
 ```
 cd "H:/_delete/Rabit Verification"

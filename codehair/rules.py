@@ -109,10 +109,51 @@ RULES = {rule.id: rule for rule in (
        "a .pex does not start with the Papyrus magic (raw or zlib-compressed), so the engine "
        "rejects it",
        "the first five bytes, decompressed when the compressed magic is present"),
-    _r("CH-SCR-004", "Compiled script not compared with its source", "info", "INFERRED", 0,
-       "always, when a .pex is present and no decompiler is wired in: the shipped bytes are "
-       "unproven against the source they claim to be",
-       "presence of a .pex and absence of Champollion (Tier 1 wires the comparison)"),
+    _r("CH-SCR-004", "Compiled script does not match its source", "major", "MEASURED", 0,
+       "a .pex, decompiled with Champollion, declares different properties, functions or events than the "
+       ".psc shipped beside it: the game runs the .pex, so the source players read is not what runs. "
+       "A Note (not a pass) when Champollion is missing or a script cannot be decompiled",
+       "every .pex that has a .psc in the package"),
+
+    # ---------------------------------------------------------------- Papyrus / plugin bindings
+    # Run by the vendored mod-issue-finder (codehair/vendor). DEFINITE -> major, LIKELY -> minor,
+    # REVIEW -> info; severity is the finder's grade, the figure below is the usual one.
+    _r("CH-PAP-001", "Script property the plugin never fills", "minor", "MEASURED", 0,
+       "a script declares an object property and no record in the shipped plugins binds a value to it",
+       "script properties against every plugin's VMAD"),
+    _r("CH-PAP-002", "Unbound property used with no None check", "major", "MEASURED", 0,
+       "a property no record fills is used (a method is called on it) with no None guard in front of it: "
+       "the Last Seed ArnleifChest bug",
+       "A1 plus a read of the script body"),
+    _r("CH-PAP-003", "Plugin binds a property the script does not declare", "info", "MEASURED", 0,
+       "a record's script entry fills a property that the compiled script no longer has (plugin and "
+       "script built from different sources)",
+       "VMAD properties against the script's declared properties, parents included"),
+    _r("CH-PAP-004", "GetFormFromFile on another plugin", "minor", "READ", 0,
+       "a script fetches a record from a plugin that is not this one and not a base master, with no "
+       "availability check. Major when --load-order-dir shows that plugin is not active",
+       "every GetFormFromFile call, guards at the call site included"),
+    _r("CH-PAP-005", "Wait loop that times out and carries on", "minor", "INFERRED", 0,
+       "a loop waits on a flag with a timeout counter and nothing after it tests the flag: the Campfire "
+       "placement-lock bug. Info when the timeout branch returns",
+       "while loops in every script"),
+    _r("CH-PAP-006", "Loop with no wait and no progress", "minor", "INFERRED", 0,
+       "a while loop whose body neither yields nor changes its own condition starves Papyrus",
+       "while loops in every script"),
+    _r("CH-PAP-007", "Timer registered once and never re-armed, or never unregistered", "info", "INFERRED", 0,
+       "RegisterForSingleUpdate with no re-register in OnUpdate, or RegisterForUpdate never unregistered",
+       "register/unregister calls per script"),
+    _r("CH-PAP-008", "Storage state that is only ever added to", "info", "INFERRED", 0,
+       "a StorageUtil / JContainers key is added to and never removed or cleared (save bloat)",
+       "storage calls per script"),
+    _r("CH-PAP-009", "Property the engine logged as uninitialized", "major", "MEASURED", 0,
+       "needs --papyrus-log: the log names `Property X on script Y ... cannot be initialized`. Major for a "
+       "broken reference or type mismatch, info for a stale binding",
+       "the log, joined to the scripts in the package"),
+    _r("CH-PAP-010", "Plugin the engine logged as not loaded", "major", "MEASURED", 0,
+       "needs --papyrus-log: the log has `File \"X.esp\" does not exist or is not currently loaded` and a "
+       "script in the package asks for that plugin unguarded. Info when every call is guarded",
+       "the log, joined to the GetFormFromFile calls in the package"),
 
     # ---------------------------------------------------------------- meshes
     _r("CH-NIF-001", "VR-breaking skeleton node name in a mesh", "major", "READ", 0,

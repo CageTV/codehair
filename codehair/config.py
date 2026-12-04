@@ -38,6 +38,14 @@ DEFAULTS = {
     "allowed_source_dirs": ["scripts/source"],
     # fnmatch patterns, relative to the package root.
     "ignore": [],
+    # Papyrus review (CH-PAP-*): False switches the whole family off, and says so as a Note-free skip.
+    "papyrus": True,
+    # Champollion.exe, for CH-SCR-004 and for packages that ship only .pex (else $CHAMPOLLION / PATH).
+    "champollion": None,
+    # A Papyrus.N.log to join the Papyrus findings against (turns on CH-PAP-009/010).
+    "papyrus_log": None,
+    # An MO2 profile folder (plugins.txt) so CH-PAP-004 knows which plugins are really active.
+    "load_order_dir": None,
     # Default gate: blocker / major / minor / none.
     "fail_on": "blocker",
 }
@@ -66,6 +74,11 @@ def _check(cfg):
     cfg["allowed_source_dirs"] = [d.strip("/").lower() for d in cfg["allowed_source_dirs"]]
     cfg["known_masters"] = [m.lower() for m in cfg["known_masters"]]
     cfg["official_master_patterns"] = [p.lower() for p in cfg["official_master_patterns"]]
+    for key in ("champollion", "papyrus_log", "load_order_dir"):
+        if cfg[key] is not None and not isinstance(cfg[key], str):
+            raise ConfigError("{} must be a path string or null".format(key))
+    if not isinstance(cfg["papyrus"], bool):
+        raise ConfigError("papyrus must be true or false")
     root = cfg["installed_masters_root"]
     if root is not None and not isinstance(root, str):
         raise ConfigError("installed_masters_root must be a path string or null")

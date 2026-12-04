@@ -4,20 +4,21 @@ A verification gate for Skyrim mod packages. Point it at the folder or zip you a
 publish; it says what is *provably* wrong, with a rule id, a severity and an evidence tier. It
 never fixes anything and never guesses about game behaviour.
 
-Built on **SPARK** (this machine). Nothing here touches Auros or the game install; it reads a
-package and writes a report.
+It reads a package and writes a report; it never touches the game install. Since 0.4.0 it also runs the
+Papyrus/plugin-binding review (`mod-issue-finder`, vendored), so one command covers the package *and* the scripts
+inside it.
 
 ```
 python -m codehair verify TestMod/ --baseline SHIPPED-MANIFEST.json --expect-version 1.2.0
 ```
 
 ```
-CodeHair 0.3.0 - verification report
+CodeHair 0.4.0 - verification report
 package   : C:/releases/TestMod
             11 files (48.2 KiB), 2 plugin(s), 1 compiled script(s), 1 mesh(es)
 baseline  : SHIPPED-MANIFEST.json
 changes   : 1 changed, 3 new, 0 removed, 7 unchanged
-checks    : 26 rules ran, 1 could not check
+checks    : 36 rules ran, 2 could not check
 
 BLOCKER (1)
   CH-PLG-002  Master neither vanilla, shipped, nor declared: Requiem.esp  TestMod.esp  [MEASURED]
@@ -79,7 +80,7 @@ python bench/run_bench.py bench/labels.jsonl        # accuracy, once releases ar
 Exit 3 is not a pass. It is the honest answer when part of the review never happened, and
 `--strict` is how a release gate asks for it.
 
-## What Tier 0 checks (26 rules)
+## What Tier 0 checks (36 rules)
 
 Package: unsafe paths, case-only collisions, shipped native source, build artefacts, junk files,
 FOMOD sources that resolve to nothing, FOMOD destinations that escape `Data/`, an empty package,
@@ -99,6 +100,33 @@ file the baseline had that this package dropped.
 The catalogue with severities, evidence and *what makes each rule go red* is
 [docs/RULES.md](docs/RULES.md) (generated from `codehair/rules.py`).
 
+## Papyrus and plugin bindings (CH-PAP-001..010, CH-SCR-004)
+
+```
+python -m codehair verify MyMod.zip --champollion "C:/tools/Champollion/Champollion.exe" \
+       --papyrus-log "C:/Users/you/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log" \
+       --load-order-dir "C:/Modlists/MyList/profiles/My Profile"
+```
+
+The vendored finder reads every plugin's VMAD against the Papyrus source (loose, or inside a BSA, or decompiled from
+the `.pex` with Champollion) and reports the quiet bugs: a property the plugin never fills and the code uses with no
+None check (`CH-PAP-002`), a wait loop that times out and carries on (`CH-PAP-005`), a `GetFormFromFile` on a plugin
+the mod does not ship (`CH-PAP-004`), and, with a Papyrus log, what the *engine itself* reported (`CH-PAP-009/010`).
+Its grades map to severities: DEFINITE is **major**, LIKELY **minor**, REVIEW **info**, so the default gate
+(`--fail-on blocker`) never fails on them; use `--fail-on major` to make a provable one stop a release.
+Findings are grouped per script and message, with every line listed.
+
+`CH-SCR-004` decompiles each `.pex` and compares the properties, functions and events it declares with the `.psc`
+shipped beside it. The game runs the `.pex`, so a stale source is a defect even when the mod works.
+
+A zip is never extracted whole: only plugins, scripts and archives are written to a scratch folder, each entry
+passes the same unsafe-path test as `CH-PKG-001`, and the folder is removed at exit. Without Champollion, a
+package that ships only `.pex` is reported as *could not check*, never as clean. `--no-papyrus` skips the family.
+
+`mod-issue-finder` stays a standalone tool too (github.com/CageTV/mod-issue-finder: profile surveys, a log-first
+workflow, suppression files and `--baseline`). The copy in `codehair/vendor/` is run as a subprocess and updated by
+replacing that one file.
+
 ## Config: `codehair.json`
 
 Only the facts a rule cannot guess:
@@ -112,6 +140,10 @@ Only the facts a rule cannot guess:
   "declared_masters": ["Requiem.esp"],
   "installed_masters_root": "C:/Modlists/Tabula/mods",
   "private_plugins": ["DevSandbox.esp"],
+  "champollion": "C:/tools/Champollion/Champollion.exe",
+  "papyrus_log": null,
+  "load_order_dir": null,
+  "papyrus": true,
   "allowed_source_dirs": ["scripts/source"],
   "ignore": ["textures/*.psd"],
   "fail_on": "blocker"
@@ -132,8 +164,8 @@ instead of major. Leave it unset for a release gate, where a master nobody ships
 
 - **Not a verdict on the game.** Author-tested behaviour outranks any file read. Tier 0 findings
   are file facts; nothing here is a claim about what happens in Skyrim.
-- **Not complete.** 26 rules is a floor, not a ceiling: read the *Could not check* section every
-  run. A clean exit 0 means "none of these 26 rules objected", never "this mod is correct".
+- **Not complete.** 36 rules is a floor, not a ceiling: read the *Could not check* section every
+  run. A clean exit 0 means "none of these 36 rules objected", never "this mod is correct".
 - **Not an accuracy claim.** No release has been labelled yet, so precision and recall are
   **unmeasured** — see [docs/ACCURACY.md](docs/ACCURACY.md).
 
@@ -146,7 +178,8 @@ codehair/            the engine (stdlib only)
   config.py          codehair.json
   inventory.py       a folder or zip as entries + reads (never extracts)
   esp.py             independent read-only TES5 parser (adapted from the toolkit)
-  checks/            packaging, plugins, content, baseline
+  checks/            packaging, plugins, content, baseline, papyrus (CH-PAP-*, CH-SCR-004)
+  vendor/            mod_issue_finder.py, the Papyrus finder, run as a subprocess
   report.py          terminal / Markdown / JSON
   cli.py             verify, manifest, rules, explain
 bench/               Tier 4: fixtures, mutation gate, accuracy benchmark

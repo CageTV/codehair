@@ -85,4 +85,4 @@ def run_all(ctx):
     return findings, notes, rules_run
 
 
-from . import packaging, plugins, content, baseline  # noqa: E402,F401  (registration side effects)
+from . import packaging, plugins, content, baseline, papyrus  # noqa: E402,F401  (registration side effects)

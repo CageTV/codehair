@@ -117,17 +117,6 @@ def pex_magic(ctx):
     return out
 
 
-@rule("CH-SCR-004")
-def pex_versus_source(ctx):
-    pex, psc = _script_index(ctx)
-    if not pex:
-        return []
-    if not psc:
-        return [Note("CH-SCR-004", "no .psc in the package, so there is nothing to compare")]
-    return [Note("CH-SCR-004", "decompiling .pex to compare with its .psc needs Champollion, "
-                               "which Tier 0 does not wire in (Tier 1)")]
-
-
 # ---------------------------------------------------------------- meshes
 
 @rule("CH-NIF-001")

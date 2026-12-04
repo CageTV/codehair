@@ -1,5 +1,5 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-python -m codehair %*
+set "PYTHONPATH=%~dp0;%PYTHONPATH%"
+python -B -m codehair %*
 exit /b %ERRORLEVEL%

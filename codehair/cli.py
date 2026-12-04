@@ -46,7 +46,11 @@ def _verify(args):
     try:
         cfg = config.load(args.config, {"target": args.target, "fail_on": args.fail_on,
                                         "profile": args.profile,
-                                        "installed_masters_root": args.mods_root})
+                                        "installed_masters_root": args.mods_root,
+                                        "champollion": args.champollion,
+                                        "papyrus_log": args.papyrus_log,
+                                        "load_order_dir": args.load_order_dir,
+                                        "papyrus": False if args.no_papyrus else None})
     except config.ConfigError as exc:
         return _fail("config: {}".format(exc))
 
@@ -60,7 +64,8 @@ def _verify(args):
         except ValueError as exc:
             return _fail("baseline {}: {}".format(args.baseline, exc))
 
-    ctx = Context(package, cfg, baseline, {"expect_version": args.expect_version})
+    ctx = Context(package, cfg, baseline, {"expect_version": args.expect_version,
+                                           "papyrus_log": cfg.get("papyrus_log")})
     findings, notes, rules_run = run_all(ctx)
 
     # Tier 1: with a baseline, only what changed gates the release -- file level, and record level
@@ -169,6 +174,12 @@ def build_parser():
     v.add_argument("--config", help="codehair.json for this mod")
     v.add_argument("--mods-root", help="scan this mods folder for masters the package does not ship "
                                         "(an installed modlist, not a release)")
+    v.add_argument("--papyrus-log", help="a Papyrus.N.log: joins it to the Papyrus checks and turns on "
+                                         "CH-PAP-009/010 (what the engine itself logged)")
+    v.add_argument("--champollion", help="Champollion.exe (else $CHAMPOLLION, else PATH)")
+    v.add_argument("--load-order-dir", help="an MO2 profile folder (plugins.txt): CH-PAP-004 then knows "
+                                            "which plugins are active")
+    v.add_argument("--no-papyrus", action="store_true", help="skip the CH-PAP Papyrus review (it is the slow part)")
     v.add_argument("--profile", choices=("release", "installed"),
                    help="release (default): a package being published. installed: a folder in a modlist")
     v.add_argument("--target", choices=config.TARGETS, help="se / ae / vr / le")

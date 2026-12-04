@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CodeHair wrapper: runs from any working directory, stdlib Python 3.10+ only.
+# CodeHair wrapper: runs from any working directory (relative package paths keep working), stdlib Python 3.10+ only.
 set -euo pipefail
-cd "$(dirname "$0")"
-exec python -m codehair "$@"
+here="$(cd "$(dirname "$0")" && { pwd -W 2>/dev/null || pwd; })"
+PYTHONPATH="$here${PYTHONPATH:+;$PYTHONPATH}" exec python -B -m codehair "$@"

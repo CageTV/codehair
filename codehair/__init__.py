@@ -8,7 +8,7 @@ It reports findings with a rule id, a severity and an evidence tier, and never f
 The rule catalogue lives in codehair/rules.py and its prose in docs/RULES.md.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 # /2: `findings` is this change's findings only, and `result.counts` describes exactly that list.
 # Everything on an unchanged file moved to `pre_existing`, and `result.scope` says which of the two

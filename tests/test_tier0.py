@@ -51,10 +51,13 @@ class CleanPackage(Fixture):
         self.assertEqual(report["result"]["scope"], "package")
         self.assertGreater(report["rules_run"], 20)
 
-    def test_clean_package_reports_the_one_thing_it_did_not_check(self):
+    def test_clean_package_reports_what_it_did_not_check(self):
+        # Three honest gaps in the fixture: its .pex is not decompilable (CH-SCR-004), no script property was
+        # compared against a plugin binding (CH-PAP-001), and no Papyrus log was given (CH-PAP-009/010).
         code, report, _ = self.verify("--strict")
         self.assertEqual(code, 3)
-        self.assertEqual([n["rule"] for n in report["not_checked"]], ["CH-SCR-004"])
+        self.assertEqual(sorted(n["rule"] for n in report["not_checked"]),
+                         ["CH-PAP-001", "CH-PAP-009", "CH-SCR-004"])
         self.assertEqual(report["result"]["label"], "could_not_check")
 
     def test_terminal_report_names_the_denominators(self):
