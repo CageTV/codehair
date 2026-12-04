@@ -74,5 +74,5 @@ def build_clean(dest):
     write(dest, "Scripts/Source/TestScript.psc", PSC)
     write(dest, "fomod/Info.xml", INFO_XML)
     write(dest, "fomod/ModuleConfig.xml", MODULE_XML)
-    write(dest, "fomod/options/optional.esp", plugin(records=[(0x02000900, "OptionalSword")]))
+    write(dest, "options/optional.esp", plugin(records=[(0x02000900, "OptionalSword")]))
     return dest

@@ -179,6 +179,20 @@ class RealWorldFalsePositives(Fixture):
         self.assertIn(("CH-SCR-001", "major"), severities)
         self.assertIn(("CH-SCR-001", "minor"), severities)
 
+    def test_fomod_sources_resolve_from_the_package_root_not_from_fomod(self):
+        # Measured on real releases: README.txt / LICENSE.txt sit at the zip root and a FOMOD names them as
+        # source="README.txt". Resolving against fomod/ made every such source a false BLOCKER.
+        xml = fixtures.MODULE_XML.replace(b"options\optional.esp", b"README.txt")
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", xml)
+        fixtures.write(self.pkg, "README.txt", b"read me")
+        code, report, _ = self.verify()
+        self.assertNotIn("CH-PKG-005", self.rules(report))
+        # A file that exists only INSIDE fomod/ is not where the installer looks.
+        fixtures.write(self.pkg, "fomod/OnlyHere.txt", b"x")
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", xml.replace(b"README.txt", b"OnlyHere.txt"))
+        code, report, _ = self.verify()
+        self.assertEqual(self.rules(report).get("CH-PKG-005"), "blocker")
+
     def test_fomod_inside_a_source_tree_is_not_an_installer(self):
         fixtures.write(self.pkg, "source/Mod/installer/fomod/ModuleConfig.xml",
                        fixtures.MODULE_XML.replace(b"options\\optional.esp", b"options\\gone.esp"))

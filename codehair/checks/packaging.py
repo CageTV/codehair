@@ -167,7 +167,8 @@ def _fomod_sources(ctx):
         for el in root.iter():
             if el.tag.lower() == "file" and el.get("source"):
                 src = el.get("source").replace("\\", "/").strip("/")
-                sources.append((src, fomod.ROOT + src))
+                # FOMOD paths are relative to the package ROOT (the folder holding fomod/), not to fomod/ itself.
+                sources.append((src, src))
         return [(entry, sources)]
 
     return ctx.cache("fomod-sources", build)

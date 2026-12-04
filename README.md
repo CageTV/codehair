@@ -21,7 +21,7 @@ checks    : 26 rules ran, 1 could not check
 
 BLOCKER (1)
   CH-PLG-002  Master neither vanilla, shipped, nor declared: Requiem.esp  TestMod.esp  [MEASURED]
-      fomod/options/optional.esp needs it. On a fresh install the plugin fails to load; on the
+      options/optional.esp needs it. On a fresh install the plugin fails to load; on the
       author's install it works, which is why in-game testing cannot catch this class.
 
 NOT CHECKED (pass --strict to fail the run on these)
