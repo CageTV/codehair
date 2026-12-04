@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — the default gate is major
+
+- **Breaking: `--fail-on` now defaults to `major`** (was `blocker`). A provable defect (DEFINITE Papyrus finding,
+  version claim that does not match, a file the baseline had that the package dropped, ...) now stops a release without
+  a flag. A release that must pass with majors open says so: `--fail-on blocker`.
+- Vendored `mod-issue-finder` 1.1.2: an availability probe (`isFooLoaded = Game.GetFormFromFile(...)`,
+  `If Game.GetFormFromFile(...)`) counts as its own guard, so "is X installed" blocks stop being reported as unguarded
+  soft dependencies.
+
 ## 0.4.0 — the Papyrus review joins the gate
 
 - **Ten new rules, `CH-PAP-001..010`**, run by the vendored `mod-issue-finder` (1.1.1): unbound properties (and the

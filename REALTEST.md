@@ -3,7 +3,7 @@
 `realtest.py` runs CodeHair against packages from a live modlist, so the tool can be tried on real mods without touching the game install.
 
 ```
-cd "H:/_delete/Rabit Verification"
+cd path/to/codehair
 
 python realtest.py                      # 60 packages + the staged scope demo (~40 s)
 python realtest.py --limit 0            # every package (520 s on 1,179)

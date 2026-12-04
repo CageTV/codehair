@@ -94,8 +94,10 @@ class Baseline(Fixture):
         run_cli(["manifest", self.pkg, "-o", manifest])
         fixtures.remove(self.pkg, "meshes/test.nif")
         code, report, _ = self.verify("--baseline", manifest)
-        self.assertEqual(code, 0)  # major does not fail a blocker gate
+        self.assertEqual(code, 1)  # the default gate is major: a dropped file stops the release
         self.assertIn("CH-BL-001", [f["rule"] for f in report["findings"]])
+        code, _, _ = self.verify("--baseline", manifest, "--fail-on", "blocker")
+        self.assertEqual(code, 0)  # blocker is the explicit, looser gate
         self.assertEqual(report["diff"]["missing"], ["meshes/test.nif"])
 
 
@@ -227,12 +229,12 @@ class RealWorldFalsePositives(Fixture):
 
 
 class Claims(Fixture):
-    def test_version_mismatch_is_major_and_gates_on_major(self):
+    def test_version_mismatch_is_major_and_gates_by_default(self):
         code, report, _ = self.verify("--expect-version", "9.9.9")
-        self.assertEqual(code, 0)
-        self.assertIn("CH-CLM-001", [f["rule"] for f in report["findings"]])
-        code, report, _ = self.verify("--expect-version", "9.9.9", "--fail-on", "major")
         self.assertEqual(code, 1)
+        self.assertIn("CH-CLM-001", [f["rule"] for f in report["findings"]])
+        code, report, _ = self.verify("--expect-version", "9.9.9", "--fail-on", "blocker")
+        self.assertEqual(code, 0)
 
 
 class DiffScope(Fixture):

@@ -184,7 +184,7 @@ def build_parser():
                    help="release (default): a package being published. installed: a folder in a modlist")
     v.add_argument("--target", choices=config.TARGETS, help="se / ae / vr / le")
     v.add_argument("--fail-on", choices=("blocker", "major", "minor", "none"),
-                   help="what fails the run (default: blocker)")
+                   help="what fails the run (default: major)")
     v.add_argument("--strict", action="store_true", help="exit 3 when a rule could not run")
     v.add_argument("--lines", action="store_true",
                    help="point a record finding at its line in a Spriggit YAML (needs spriggit; "

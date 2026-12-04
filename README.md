@@ -13,7 +13,7 @@ python -m codehair verify TestMod/ --baseline SHIPPED-MANIFEST.json --expect-ver
 ```
 
 ```
-CodeHair 0.4.0 - verification report
+CodeHair 0.5.0 - verification report
 package   : C:/releases/TestMod
             11 files (48.2 KiB), 2 plugin(s), 1 compiled script(s), 1 mesh(es)
 baseline  : SHIPPED-MANIFEST.json
@@ -72,7 +72,7 @@ python bench/run_bench.py bench/labels.jsonl        # accuracy, once releases ar
 
 | Exit | Means |
 |---|---|
-| 0 | Nothing at or above `--fail-on` (default `blocker`) |
+| 0 | Nothing at or above `--fail-on` (default `major`) |
 | 1 | A finding at or above `--fail-on` |
 | 2 | Bad usage, an unusable config, or a package this tool cannot read |
 | 3 | Nothing failed, but a rule could not run and `--strict` was given |
@@ -113,7 +113,7 @@ the `.pex` with Champollion) and reports the quiet bugs: a property the plugin n
 None check (`CH-PAP-002`), a wait loop that times out and carries on (`CH-PAP-005`), a `GetFormFromFile` on a plugin
 the mod does not ship (`CH-PAP-004`), and, with a Papyrus log, what the *engine itself* reported (`CH-PAP-009/010`).
 Its grades map to severities: DEFINITE is **major**, LIKELY **minor**, REVIEW **info**, so the default gate
-(`--fail-on blocker`) never fails on them; use `--fail-on major` to make a provable one stop a release.
+(`--fail-on major`) stops a release on a provable one and never on a suspicion; `--fail-on blocker` loosens it.
 Findings are grouped per script and message, with every line listed.
 
 `CH-SCR-004` decompiles each `.pex` and compares the properties, functions and events it declares with the `.psc`
@@ -146,7 +146,7 @@ Only the facts a rule cannot guess:
   "papyrus": true,
   "allowed_source_dirs": ["scripts/source"],
   "ignore": ["textures/*.psd"],
-  "fail_on": "blocker"
+  "fail_on": "major"
 }
 ```
 

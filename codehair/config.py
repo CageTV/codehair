@@ -47,7 +47,7 @@ DEFAULTS = {
     # An MO2 profile folder (plugins.txt) so CH-PAP-004 knows which plugins are really active.
     "load_order_dir": None,
     # Default gate: blocker / major / minor / none.
-    "fail_on": "blocker",
+    "fail_on": "major",
 }
 
 TARGETS = ("se", "ae", "vr", "le")
