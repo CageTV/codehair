@@ -1,0 +1,78 @@
+"""Synthetic mod packages: one clean, and helpers to break it one rule at a time.
+
+Everything is built from bytes here, so the fixtures are reviewable in the diff and no game file
+is needed. A package is a folder; a zip is built only where a rule needs one (unsafe paths cannot
+exist on disk).
+"""
+from __future__ import annotations
+
+import os
+import struct
+
+# ---------------------------------------------------------------- bytes
+
+# Real Papyrus magic, measured on shipped .pex files: FA 57 C0 DE, then version 03 02.
+PEX = b"\xfa\x57\xc0\xde" + b"\x03\x02" + b"\0" * 30
+NIF = (b"Gamebryo File Format, Version 20.2.0.7\n" + b"\0" * 24
+       + b"\x08RootNode" + b"\0" * 8)
+PSC = b"Scriptname TestScript\n"
+INFO_XML = (b'<?xml version="1.0" encoding="utf-8"?>\n'
+            b"<fomod><Name>Test Mod</Name><Author>Test</Author><Version>1.0.0</Version></fomod>\n")
+MODULE_XML = (b'<?xml version="1.0" encoding="utf-8"?>\n'
+              b'<config><installSteps><installStep name="Main">'
+              b'<optionalFileGroups><group name="Options" type="SelectExactlyOne"><plugins>'
+              b'<plugin name="Core"><description>core</description><files>'
+              b'<file source="options\\optional.esp" destination=""/>'
+              b"</files></plugin></plugins></group></optionalFileGroups>"
+              b"</installStep></installSteps></config>\n")
+
+
+def subrec(tag, payload):
+    return tag + struct.pack("<H", len(payload)) + payload
+
+
+def record(typ, formid, body, flags=0):
+    """One TES5 record. The header is 24 bytes: type, size, flags, formid, then 8 bytes of
+    version control that the parser (like the game) reads past but does not interpret."""
+    return (typ + struct.pack("<I", len(body)) + struct.pack("<II", flags, formid)
+            + struct.pack("<HHHH", 44, 0, 0, 0) + body)
+
+
+def plugin(masters=("Skyrim.esm", "Update.esm"), records=(), flags=0):
+    body = subrec(b"HEDR", struct.pack("<fII", 1.7, len(records), 0x800))
+    for master in masters:
+        body += subrec(b"MAST", master.encode("ascii") + b"\0") + subrec(b"DATA", b"\0" * 8)
+    data = record(b"TES4", 0, body, flags=flags)
+    for formid, edid in records:
+        data += record(b"WEAP", formid,
+                       subrec(b"EDID", edid.encode("ascii") + b"\0") + subrec(b"DATA", b"\0" * 8))
+    return data
+
+
+# ---------------------------------------------------------------- folders
+
+def write(root, rel, data):
+    path = os.path.join(root, *rel.split("/"))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def remove(root, rel):
+    os.remove(os.path.join(root, *rel.split("/")))
+
+
+def build_clean(dest):
+    """A package that must produce zero findings. Every other fixture is this one, broken."""
+    os.makedirs(dest, exist_ok=True)
+    write(dest, "TestMod.esp", plugin(records=[(0x02000800, "TestSword")]))
+    write(dest, "readme.txt", b"Test Mod\r\n")
+    write(dest, "License.txt", b"MIT\r\n")
+    write(dest, "meshes/test.nif", NIF)
+    write(dest, "textures/test.dds", b"DDS " + b"\0" * 124)
+    write(dest, "Scripts/TestScript.pex", PEX)
+    write(dest, "Scripts/Source/TestScript.psc", PSC)
+    write(dest, "fomod/Info.xml", INFO_XML)
+    write(dest, "fomod/ModuleConfig.xml", MODULE_XML)
+    write(dest, "fomod/options/optional.esp", plugin(records=[(0x02000900, "OptionalSword")]))
+    return dest

@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+r.json
+r.md
+codehair-report.json
+codehair-report.md
+labels.jsonl
+work/
+out/

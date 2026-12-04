@@ -1,0 +1,40 @@
+name: CodeHair verify
+description: Verify a Skyrim mod package and upload the reports. Scaffold: not yet run on a real pull request.
+inputs:
+  package:
+    description: Folder or zip to verify, relative to the repository root.
+    required: true
+  baseline:
+    description: SHIPPED-MANIFEST.json of the last published version.
+    required: false
+  expect-version:
+    description: The version this release claims to be.
+    required: false
+  config:
+    description: codehair.json for this mod.
+    required: false
+  fail-on:
+    description: blocker | major | minor | none
+    required: false
+    default: blocker
+runs:
+  using: composite
+  steps:
+    - name: Verify
+      shell: bash
+      run: |
+        set -euo pipefail
+        args=(verify "${{ inputs.package }}" --json codehair-report.json --markdown codehair-report.md)
+        if [ -n "${{ inputs.baseline }}" ]; then args+=(--baseline "${{ inputs.baseline }}"); fi
+        if [ -n "${{ inputs.expect-version }}" ]; then args+=(--expect-version "${{ inputs.expect-version }}"); fi
+        if [ -n "${{ inputs.config }}" ]; then args+=(--config "${{ inputs.config }}"); fi
+        args+=(--fail-on "${{ inputs.fail-on }}")
+        python -m codehair "${args[@]}"
+    - name: Upload reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: codehair-report
+        path: |
+          codehair-report.json
+          codehair-report.md

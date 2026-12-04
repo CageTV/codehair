@@ -1,0 +1,173 @@
+"""The rule catalogue.
+
+Every rule names, in `fails_when`, what concretely makes it go red. A rule with no honest answer
+there is decoration, and the mutation gate (bench/mutation.py) refuses to cover it.
+
+`tier` is the delivery tier the rule belongs to (ROADMAP.md). Tier 0 rules are implemented here.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    title: str
+    severity: str
+    evidence: str
+    tier: int
+    fails_when: str
+    where: str
+
+
+def _r(id, title, severity, evidence, tier, fails_when, where):
+    return Rule(id, title, severity, evidence, tier, fails_when, where)
+
+
+RULES = {rule.id: rule for rule in (
+    # ---------------------------------------------------------------- package layout
+    _r("CH-PKG-001", "Unsafe path in package", "blocker", "MEASURED", 0,
+       "an entry is absolute, uses a backslash separator, or contains a `..` segment",
+       "every entry name, as stored in the zip or as walked on disk"),
+    _r("CH-PKG-002", "Path collides ignoring case", "major", "MEASURED", 0,
+       "two entries differ only by letter case, so one silently replaces the other on Windows",
+       "every entry name, lower-cased"),
+    _r("CH-PKG-003", "Native source or a nested archive shipped", "blocker", "MEASURED", 0,
+       "in the release profile: a .sln/.vcxproj/.cpp/.h/.c sits inside the package outside "
+       "Scripts/Source, or any profile: a .zip does. profile=installed records the source tree as "
+       "a note, because there it is its own mod folder",
+       "entry suffixes"),
+    _r("CH-PKG-004", "Junk or editor-backup file", "minor", "MEASURED", 0,
+       "an OS metadata file (.DS_Store, Thumbs.db, desktop.ini) or an editor/backup suffix "
+       "(.log, .bak, .tmp, .old, .orig, .psd, .lnk, .url, .swp) is in the package",
+       "every entry's base name and suffix"),
+    _r("CH-PKG-005", "FOMOD source not in the package", "blocker", "MEASURED", 0,
+       "a <file source=\"...\"> in <root>/fomod/ModuleConfig.xml resolves to no entry, so the "
+       "installer copies nothing for that option. A ModuleConfig anywhere else in the tree is a "
+       "build input: it is not checked, and a could-not-check note says so",
+       "fomod/ModuleConfig.xml, sources resolved relative to the fomod/ folder"),
+    _r("CH-PKG-006", "FOMOD destination escapes Data", "blocker", "MEASURED", 0,
+       "an <install destination=\"...\"> holds `..` or is absolute, so the installer can "
+       "write outside the game's Data folder",
+       "fomod/ModuleConfig.xml, destination attributes"),
+    _r("CH-PKG-007", "Package holds no files", "blocker", "MEASURED", 0,
+       "the package (folder or zip) contains zero file entries",
+       "the entry list"),
+    _r("CH-PKG-008", "FOMOD XML does not parse", "blocker", "MEASURED", 0,
+       "ModuleConfig.xml or Info.xml is not well-formed XML, so no mod manager can read it",
+       "xml.etree parse of each fomod XML"),
+    _r("CH-PKG-009", "No readme or no license at the package root", "minor", "MEASURED", 0,
+       "in the release profile only: no entry at the package root is named readme* and none is "
+       "named license*/licence*/copying*. profile=installed records a note instead, because an "
+       "install keeps those on the mod page",
+       "base names of the package root entries"),
+    _r("CH-PKG-011", "Private plugin inside the package", "blocker", "MEASURED", 0,
+       "a file named in the config's `private_plugins` list is inside the package, at any depth",
+       "config private_plugins against every entry base name"),
+    _r("CH-PKG-012", "Build artefact shipped", "minor", "MEASURED", 0,
+       "a .pdb/.obj/.lib/.ilk/.exp/.pch/.ncb/.suo/.idb sits inside the package. Harmless in game "
+       "but bloat, and a .pdb leaks symbols",
+       "entry suffixes of the binary build-artefact set"),
+
+    # ---------------------------------------------------------------- plugins
+    _r("CH-PLG-001", "Plugin cannot be parsed", "blocker", "MEASURED", 0,
+       "the TES4 header is missing, a record runs past its group, or a GRUP has an impossible "
+       "size: the game would not load this file either",
+       "the bytes of every .esp/.esm/.esl"),
+    _r("CH-PLG-002", "Master is neither official, shipped, nor declared", "major", "MEASURED", 0,
+       "a plugin lists a master that is not official content (base game, SkyrimVR, or a Creation "
+       "Club `cc*` file matched by `official_master_patterns`), is not inside the package, and is "
+       "not in the config's `declared_masters`. With `installed_masters_root` set and the master "
+       "present in another installed package, the finding is info instead of major",
+       "each plugin's MAST subrecords"),
+    _r("CH-PLG-003", "Light plugin record cannot fit in 12 bits", "major", "MEASURED", 0,
+       "an ESL-flagged plugin defines a record whose FormID uses bits 12-23: the runtime encodes a "
+       "light plugin's object id in 12 bits, so the id cannot be represented",
+       "record FormIDs of every ESL-flagged plugin, aggregated per plugin"),
+    _r("CH-PLG-005", "Light plugin object id below 0x800", "info", "MEASURED", 0,
+       "an ESL-flagged plugin defines records with object ids below 0x800. Legal in the 12-bit "
+       "space -- measured on shipped ESLs (0x1c, 0x27, 0x2f9) -- but the Creation Kit allocates "
+       "from 0x800, so it is non-standard rather than broken",
+       "record FormIDs of every ESL-flagged plugin, aggregated per plugin"),
+    _r("CH-PLG-004", "Plugin parsed only partly", "major", "MEASURED", 0,
+       "the parser reports a compressed record that does not inflate, a duplicate FormID, a "
+       "dangling XXXX, or a master index past the master list",
+       "Plugin.problems from the independent parser"),
+
+    # ---------------------------------------------------------------- scripts
+    _r("CH-SCR-001", "Script source with no compiled script", "major", "READ", 0,
+       "a .psc under Scripts/Source/ (the mod's own script) has no matching loose .pex and the "
+       "package ships no BSA/BA2 that could hold it -> major. The same for a .psc anywhere else "
+       "is minor: a source dump legitimately holds vanilla sources and CK leftovers. With an "
+       "archive present, a could-not-check note instead",
+       "Scripts/*.pex against every .psc, and the .psc's folder"),
+    _r("CH-SCR-002", "Compiled script without its source", "info", "READ", 0,
+       "a .pex has no matching .psc, so nobody can review or recompile it",
+       "Scripts/*.pex against Scripts/Source/*.psc"),
+    _r("CH-SCR-003", "Not a Papyrus compiled script", "major", "MEASURED", 0,
+       "a .pex does not start with the Papyrus magic (raw or zlib-compressed), so the engine "
+       "rejects it",
+       "the first five bytes, decompressed when the compressed magic is present"),
+    _r("CH-SCR-004", "Compiled script not compared with its source", "info", "INFERRED", 0,
+       "always, when a .pex is present and no decompiler is wired in: the shipped bytes are "
+       "unproven against the source they claim to be",
+       "presence of a .pex and absence of Champollion (Tier 1 wires the comparison)"),
+
+    # ---------------------------------------------------------------- meshes
+    _r("CH-NIF-001", "VR-breaking skeleton node name in a mesh", "major", "READ", 0,
+       "a .nif contains the ASCII name PreWEAPON or PreSHIELD; on VR the skeleton validator "
+       "fails on these nodes. Severity is major when --target vr, info otherwise",
+       "a byte search over every .nif"),
+    _r("CH-NIF-002", "File does not start with a NIF header", "major", "MEASURED", 0,
+       "a .nif does not begin with 'NetImmerse File Format' or 'Gamebryo File Format'",
+       "the first bytes of every .nif"),
+
+    # ---------------------------------------------------------------- claims
+    _r("CH-CLM-001", "Version claim differs from the expected version", "major", "MEASURED", 0,
+       "fomod/Info.xml carries a <Version> and --expect-version names a different one. Never "
+       "pre-existing: the expected version is a run argument, so a release bump that skips the "
+       "file is a new finding even when the file is byte-identical",
+       "the Version element against the CLI argument"),
+    _r("CH-CLM-002", "Expected version but the package claims none", "minor", "READ", 0,
+       "--expect-version is given and no fomod <Version> element exists to compare it with",
+       "the Version element against the CLI argument"),
+
+    # ---------------------------------------------------------------- baseline
+    _r("CH-BL-002", "Record in the baseline is missing from this plugin", "major", "MEASURED", 0,
+       "a baseline manifest fingerprints this plugin and a record it listed is absent now. Not "
+       "reported when the record reappears with the same low 24 FormID bits and type: that is a "
+       "master addition renumbering the plugin, not a deletion (an edited one is a change). The "
+       "pairing is per record, so a release that renumbers and also deletes reports only the "
+       "deletion",
+       "the manifest's per-record fingerprints against the package's plugin records"),
+    _r("CH-BL-001", "File in the baseline is missing from this package", "major", "MEASURED", 0,
+       "a --baseline manifest lists a file this package does not contain, so players who "
+       "installed the previous release keep a file the new one dropped",
+       "baseline manifest paths against the package's entries"),
+)}
+
+
+def by_tier(tier=0):
+    return [r for r in RULES.values() if r.tier == tier]
+
+
+def render_markdown() -> str:
+    """docs/RULES.md, generated so the prose cannot drift from the code."""
+    lines = [
+        "# CodeHair rules",
+        "",
+        "Generated from `codehair/rules.py` by `python -m codehair rules --markdown`. Do not edit by hand:",
+        "`tests/test_tier0.py` fails when this file and the catalogue disagree.",
+        "",
+        "Severity is what a finding costs: **blocker** stops a release, **major** needs an answer,",
+        "**minor** is worth fixing, **info** is for the record. Evidence is how it was established:",
+        "**MEASURED** (bytes read), **READ** (a file's stated contents), **INFERRED**, **ASSUMED**.",
+        "",
+        "| Rule | Severity | Evidence | Tier | Finding | Goes red when |",
+        "|---|---|---|---|---|---|",
+    ]
+    for rule in sorted(RULES.values(), key=lambda r: r.id):
+        lines.append("| `{}` | {} | {} | {} | {} | {} |".format(
+            rule.id, rule.severity, rule.evidence, rule.tier, rule.title, rule.fails_when))
+    return "\n".join(lines) + "\n"
