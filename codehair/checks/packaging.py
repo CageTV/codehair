@@ -255,3 +255,107 @@ def readme_and_license(ctx):
     return [Finding("CH-PKG-009", "minor",
                     "No {} at the package root".format(" and no ".join(missing)),
                     "Players install a folder with no instructions or terms.", "", "MEASURED")]
+
+
+# ---------------------------------------------------------------- archives and Windows names
+
+BSA_SE_VERSION = 105
+BSA_MAX_BYTES = 2 * 1024 ** 3
+RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {"com%d" % i for i in range(1, 10)} | {
+    "lpt%d" % i for i in range(1, 10)}
+ILLEGAL_CHARS = set('<>:"|?*')
+LONG_PATH = 200
+
+
+@rule("CH-PKG-013")
+def bsa_header(ctx):
+    """A BSA Skyrim SE cannot load: wrong magic, an Oldrim/Oblivion version, or over 2 GiB."""
+    out = []
+    for e in ctx.entries():
+        if not e.path.lower().endswith(".bsa"):
+            continue
+        head = ctx.package.head(e.path, 12)
+        problem = None
+        if len(head) < 12 or head[:4] != b"BSA\0":
+            problem = "does not start with a BSA header (first bytes {!r})".format(head[:4])
+        else:
+            version = int.from_bytes(head[4:8], "little")
+            if version != BSA_SE_VERSION:
+                problem = ("is BSA version {} ({}); Skyrim SE reads version 105".format(
+                    version, {103: "Oblivion", 104: "Oldrim / Skyrim LE"}.get(version, "not Skyrim SE")))
+        if problem is None and e.size > BSA_MAX_BYTES:
+            problem = "is {:.2f} GiB; the game cannot load a BSA over 2 GiB".format(e.size / 1024 ** 3)
+        if problem:
+            out.append(Finding("CH-PKG-013", "major", "Archive Skyrim SE cannot load: {}".format(e.path),
+                               "{} {}.".format(e.path, problem), e.path, "MEASURED"))
+    return out
+
+
+@rule("CH-PKG-014")
+def bsa_name(ctx):
+    """The game loads a BSA by plugin name: `<plugin>.bsa` or `<plugin> - <anything>.bsa`."""
+    stems = {os.path.splitext(os.path.basename(e.path))[0].lower()
+             for e in ctx.entries() if os.path.splitext(e.path.lower())[1] in (".esp", ".esm", ".esl")}
+    out = []
+    if not stems:
+        return out
+    for e in ctx.entries():
+        if not e.path.lower().endswith(".bsa"):
+            continue
+        base = os.path.splitext(os.path.basename(e.path))[0].lower()
+        if any(base == s or base.startswith(s + " - ") or base.startswith(s + "_") for s in stems):
+            continue
+        out.append(Finding("CH-PKG-014", "minor", "Archive name matches no plugin: {}".format(e.path),
+                           "{} is loaded automatically only when it is named after a plugin that is "
+                           "enabled ({}). Otherwise it needs an sResourceArchiveList entry in an INI, "
+                           "or its files never load.".format(e.path, ", ".join(sorted(stems)[:3])),
+                           e.path, "MEASURED"))
+    return out
+
+
+@rule("CH-PKG-015")
+def windows_names(ctx):
+    """A path Windows cannot create stops the extraction, or fails on a long install path."""
+    out = []
+    for e in ctx.entries():
+        problem = None
+        for part in e.path.split("/"):
+            stem = part.split(".")[0].lower()
+            if stem in RESERVED_NAMES:
+                problem = "uses the reserved Windows device name {!r}".format(part)
+            elif part.endswith((".", " ")):
+                problem = "has a name ending in a dot or space ({!r}), which Windows strips".format(part)
+            elif any(c in ILLEGAL_CHARS or ord(c) < 32 for c in part):
+                problem = "has a character Windows does not allow in a file name ({!r})".format(part)
+            if problem:
+                break
+        if problem:
+            out.append(Finding("CH-PKG-015", "major", "Path Windows cannot create: {}".format(e.path),
+                               "{} {}.".format(e.path, problem), e.path, "MEASURED"))
+        elif len(e.path) > LONG_PATH:
+            out.append(Finding("CH-PKG-015", "minor",
+                               "Very long path ({} characters): {}".format(len(e.path), e.path),
+                               "Windows stops at 260 characters in total, and a mod manager adds its own "
+                               "mods folder and the mod's name in front of this path.",
+                               e.path, "MEASURED"))
+    return out
+
+
+@rule("CH-PKG-016")
+def zip_entries(ctx):
+    """A zip entry nobody can extract without a password, or in a method Windows Explorer lacks."""
+    out = []
+    for name, (flags, method) in sorted(ctx.package.zip_meta.items()):
+        if flags & 0x1:
+            out.append(Finding("CH-PKG-016", "major", "Encrypted zip entry: {}".format(name),
+                               "A player cannot install {} without the password.".format(name),
+                               name, "MEASURED"))
+        elif method not in (0, 8):
+            names = {9: "Deflate64", 12: "BZIP2", 14: "LZMA", 93: "Zstandard", 95: "XZ", 98: "PPMd"}
+            out.append(Finding("CH-PKG-016", "minor",
+                               "Zip entry in an unusual compression ({}): {}".format(
+                                   names.get(method, method), name),
+                               "7-Zip and mod managers extract it; Windows Explorer and some "
+                               "installers cannot. A 7z archive or ordinary deflate is the safe "
+                               "choice.", name, "MEASURED"))
+    return out

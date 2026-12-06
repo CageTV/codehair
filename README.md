@@ -18,7 +18,7 @@ package   : C:/releases/TestMod
             11 files (48.2 KiB), 2 plugin(s), 1 compiled script(s), 1 mesh(es)
 baseline  : SHIPPED-MANIFEST.json
 changes   : 1 changed, 3 new, 0 removed, 7 unchanged
-checks    : 39 rules ran, 2 could not check
+checks    : 53 rules ran, 2 could not check
 
 BLOCKER (1)
   CH-PLG-002  Master neither vanilla, shipped, nor declared: Requiem.esp  TestMod.esp  [MEASURED]
@@ -80,7 +80,7 @@ python bench/run_bench.py bench/labels.jsonl        # accuracy, once releases ar
 Exit 3 is not a pass. It is the honest answer when part of the review never happened, and
 `--strict` is how a release gate asks for it.
 
-## What Tier 0 checks (39 rules)
+## What Tier 0 checks (53 rules)
 
 Package: unsafe paths, case-only collisions, shipped native source, build artefacts, junk files,
 FOMOD sources that resolve to nothing, FOMOD destinations that escape `Data/`, an empty package,
@@ -89,7 +89,18 @@ unparseable FOMOD XML, no readme/license, private plugins that must never ship.
 Plugins (independent parser, not xEdit): unparseable file, a master that is neither official
 (base game, SkyrimVR, Creation Club `cc*`), shipped, nor declared, an ESL record too wide for the
 12-bit object id, an ESL record below `0x800` (info — legal, non-standard), a structurally partial
-parse.
+parse, a header version below 1.7 (an SE plugin carries 1.7), a light plugin whose header Next Object
+ID is above `0xFFF` (loads fine, breaks the first time it is edited: xEdit stops on the next record
+added), and — as info — a plugin that is not light but would fit in the light range, with what to
+check before renumbering it. A file named `.esl` is checked as light even without the flag. Also: a
+Next Object ID at or below the highest own id (the next record would reuse an id), an ESM whose master
+is not an ESM, deleted placed references, a localized plugin with no string tables.
+
+Archives and names: a BSA that is not version 105 or is over 2 GiB, a BSA named after no plugin, a path
+Windows cannot create (reserved names, trailing dot or space, illegal characters) or longer than 200
+characters, an encrypted zip entry or one in an unusual compression. Meshes: a NIF that is not in Skyrim SE
+format (Oldrim is minor, another game major, one finding per format). Against a baseline: a master
+removed or reordered (saves break) or added, and the ESM or light flag toggled.
 
 Scripts and meshes: source with no compiled script, compiled script with no source, a `.pex`
 that is not Papyrus, a mesh carrying `PreWEAPON`/`PreSHIELD`, a `.nif` with no NIF header.
@@ -188,8 +199,8 @@ instead of major. Leave it unset for a release gate, where a master nobody ships
 
 - **Not a verdict on the game.** Author-tested behaviour outranks any file read. Tier 0 findings
   are file facts; nothing here is a claim about what happens in Skyrim.
-- **Not complete.** 39 rules is a floor, not a ceiling: read the *Could not check* section every
-  run. A clean exit 0 means "none of these 39 rules objected", never "this mod is correct".
+- **Not complete.** 53 rules is a floor, not a ceiling: read the *Could not check* section every
+  run. A clean exit 0 means "none of these 53 rules objected", never "this mod is correct".
 - **Not an accuracy claim.** No release has been labelled yet, so precision and recall are
   **unmeasured** — see [docs/ACCURACY.md](docs/ACCURACY.md).
 

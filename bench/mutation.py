@@ -120,6 +120,70 @@ def _m_plg005(root):
                    fixtures.plugin(flags=0x200, records=[(0x02000001, "LowId")]))
 
 
+def _m_plg006(root):
+    fixtures.write(root, "TestMod.esp",
+                   fixtures.plugin(flags=0x200, version=0.85, records=[(0x02000800, "OldHeader")]))
+
+
+def _m_plg007(root):
+    # Records are all valid; only the header's next id is out of the light range.
+    fixtures.write(root, "TestMod.esp",
+                   fixtures.plugin(flags=0x200, next_id=0x1234, records=[(0x02000800, "Fine")]))
+
+
+def _m_plg008(root):
+    # The same plugin without the light flag: it fits, so it is a candidate.
+    fixtures.write(root, "TestMod.esp", fixtures.plugin(records=[(0x02000800, "Candidate")]))
+
+
+def _m_plg009(root):
+    fixtures.write(root, "TestMod.esp", fixtures.plugin(
+        flags=0x200, next_id=0x800, records=[(0x02000800, "Collides")]))
+
+
+def _m_plg010(root):
+    fixtures.write(root, "Base.esp", fixtures.plugin(records=[(0x02000800, "Base")]))
+    fixtures.write(root, "Addon.esm", fixtures.plugin(
+        masters=("Skyrim.esm", "Base.esp"), flags=0x1, records=[(0x03000800, "Addon")]))
+
+
+def _m_plg011(root):
+    fixtures.write(root, "TestMod.esp", fixtures.plugin(
+        flags=0x200, records=[(0x02000800, "A")], deleted=[0x00012345]))
+
+
+def _m_plg012(root):
+    fixtures.write(root, "TestMod.esp", fixtures.plugin(flags=0x200 | 0x80, records=[(0x02000800, "A")]))
+
+
+def _m_pkg013(root):
+    fixtures.write(root, "TestMod.bsa", fixtures.bsa(version=104))
+
+
+def _m_pkg014(root):
+    fixtures.write(root, "Elsewhere.bsa", fixtures.bsa())
+
+
+def _m_pkg015(root):
+    # aux.dds cannot exist on an NTFS folder, only as an archive entry
+    return {"package": _zip(root, {"textures/aux.dds": b"DDS "})}
+
+
+def _m_pkg016(root):
+    out = root + ".zip"
+    with zipfile.ZipFile(out, "w") as z:
+        for base, _, files in os.walk(root):
+            for name in files:
+                full = os.path.join(base, name)
+                z.write(full, os.path.relpath(full, root).replace(os.sep, "/"))
+        z.writestr("extra.txt", b"x" * 100, compress_type=zipfile.ZIP_BZIP2)
+    return {"package": out}
+
+
+def _m_nif003(root):
+    fixtures.write(root, "meshes/test.nif", fixtures.nif(bs_version=83))
+
+
 def _m_scr001(root):
     fixtures.remove(root, "Scripts/TestScript.pex")
 
@@ -265,6 +329,24 @@ def _m_bl002(root):
     return {"baseline": with_removed_record}
 
 
+def _m_bl003(root):
+    def with_removed_master(package):
+        data = baseline_mod.build_manifest(package)
+        data["plugins"]["TestMod.esp"]["masters"].append("Gone.esm")
+        return data
+
+    return {"baseline": with_removed_master}
+
+
+def _m_bl004(root):
+    def with_other_flags(package):
+        data = baseline_mod.build_manifest(package)
+        data["plugins"]["TestMod.esp"]["flags"] = 0          # it was a full plugin; it is light now
+        return data
+
+    return {"baseline": with_other_flags}
+
+
 CASES = {
     "CH-PKG-001": _m_pkg001, "CH-PKG-002": _m_pkg002, "CH-PKG-003": _m_pkg003,
     "CH-PKG-004": _m_pkg004, "CH-PKG-005": _m_pkg005, "CH-PKG-006": _m_pkg006,
@@ -272,6 +354,10 @@ CASES = {
     "CH-PKG-011": _m_pkg011, "CH-PKG-012": _m_pkg012,
     "CH-PLG-001": _m_plg001, "CH-PLG-002": _m_plg002, "CH-PLG-003": _m_plg003,
     "CH-PLG-004": _m_plg004, "CH-PLG-005": _m_plg005,
+    "CH-PLG-006": _m_plg006, "CH-PLG-007": _m_plg007, "CH-PLG-008": _m_plg008,
+    "CH-PLG-009": _m_plg009, "CH-PLG-010": _m_plg010, "CH-PLG-011": _m_plg011, "CH-PLG-012": _m_plg012,
+    "CH-PKG-013": _m_pkg013, "CH-PKG-014": _m_pkg014, "CH-PKG-015": _m_pkg015, "CH-PKG-016": _m_pkg016,
+    "CH-NIF-003": _m_nif003, "CH-BL-003": _m_bl003, "CH-BL-004": _m_bl004,
     "CH-SCR-001": _m_scr001, "CH-SCR-002": _m_scr002, "CH-SCR-003": _m_scr003,
     "CH-SCR-004": _m_scr004,
     "CH-SEC-001": _m_sec001, "CH-SEC-002": _m_sec002, "CH-SEC-003": _m_sec003,

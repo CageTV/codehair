@@ -261,11 +261,12 @@ class DiffScope(Fixture):
     def test_finding_on_a_changed_file_still_fails(self):
         baseline = self.manifest()
         fixtures.write(self.pkg, "TestMod.esp", fixtures.plugin(
-            masters=("Skyrim.esm", "Missing.esp"), records=[(0x02000800, "TestSword")]))
+            masters=("Skyrim.esm", "Missing.esp"), flags=0x200, records=[(0x02000800, "TestSword")]))
         code, report, _ = self.verify("--baseline", baseline, "--fail-on", "major")
         self.assertEqual(code, 1)
-        self.assertEqual([(f["rule"], f["scope"]) for f in report["findings"]],
-                         [("CH-PLG-002", "in-diff")])
+        # Update.esm dropped out of the master list too: that is a save-compat change (CH-BL-003).
+        self.assertEqual(sorted((f["rule"], f["scope"]) for f in report["findings"]),
+                         [("CH-BL-003", "in-diff"), ("CH-PLG-002", "in-diff")])
 
     def test_a_file_removed_since_the_baseline_stays_loud(self):
         fixtures.write(self.pkg, "Old.log", b"x\n")
@@ -589,3 +590,236 @@ class NestedInstallerXml(Fixture):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeaderAndLightPlugins(Fixture):
+    """CH-PLG-006 (header version), CH-PLG-007 (light Next Object ID), CH-PLG-008 (light candidates)."""
+
+    def rules(self, report):
+        return {f["rule"]: f["severity"] for f in report["findings"]}
+
+    def put(self, name="TestMod.esp", **kw):
+        fixtures.write(self.pkg, name, fixtures.plugin(**kw))
+        return self.verify()[1]
+
+    def test_header_below_1_7_is_major(self):
+        for version in (0.85, 0.94):
+            report = self.put(flags=0x200, version=version, records=[(0x02000800, "A")])
+            self.assertEqual(self.rules(report).get("CH-PLG-006"), "major", version)
+
+    def test_header_1_7_and_1_71_are_clean(self):
+        for version in (1.7, 1.71):
+            report = self.put(flags=0x200, version=version, records=[(0x02000800, "A")])
+            self.assertNotIn("CH-PLG-006", self.rules(report), version)
+
+    def test_header_finding_names_the_value_and_the_fix(self):
+        report = self.put(flags=0x200, version=0.85, records=[(0x02000800, "A")])
+        finding = [f for f in report["findings"] if f["rule"] == "CH-PLG-006"][0]
+        self.assertIn("0.85", finding["title"])
+        self.assertIn("Stats.Version", finding["detail"])
+
+    def test_esl_named_file_without_the_flag_is_checked_as_light(self):
+        # The game forces a .esl file light whatever its header says.
+        fixtures.remove(self.pkg, "TestMod.esp")
+        report = self.put("TestMod.esl", records=[(0x02001234, "Wide")])
+        self.assertEqual(self.rules(report).get("CH-PLG-003"), "major")
+
+    def test_light_next_object_id_above_fff_is_minor(self):
+        report = self.put(flags=0x200, next_id=0x1000, records=[(0x02000800, "A")])
+        self.assertEqual(self.rules(report).get("CH-PLG-007"), "minor")
+        finding = [f for f in report["findings"] if f["rule"] == "CH-PLG-007"][0]
+        self.assertIn("set to 801", finding["detail"])          # highest own id 800 -> next 801
+
+    def test_next_object_id_in_range_or_on_a_normal_plugin_is_not_flagged(self):
+        report = self.put(flags=0x200, next_id=0xFFF, records=[(0x02000800, "A")])
+        self.assertNotIn("CH-PLG-007", self.rules(report))
+        report = self.put(next_id=0x1234, records=[(0x02000800, "A")])      # not light: any id is fine
+        self.assertNotIn("CH-PLG-007", self.rules(report))
+
+    def test_candidate_with_ids_already_in_range_needs_only_the_flag(self):
+        report = self.put(records=[(0x02000800, "A"), (0x02000900, "B")])
+        self.assertEqual(self.rules(report).get("CH-PLG-008"), "info")
+        finding = [f for f in report["findings"] if f["rule"] == "CH-PLG-008"][0]
+        self.assertIn("as it is", finding["title"])
+
+    def test_candidate_with_wide_ids_needs_compacting(self):
+        report = self.put(records=[(0x02001234, "A"), (0x0200A000, "B")])
+        finding = [f for f in report["findings"] if f["rule"] == "CH-PLG-008"][0]
+        self.assertIn("compacting", finding["title"])
+
+    def test_candidate_with_no_own_records_needs_no_renumbering(self):
+        report = self.put(records=[(0x00012345, "Override")])        # index 0 = Skyrim.esm: an override
+        finding = [f for f in report["findings"] if f["rule"] == "CH-PLG-008"][0]
+        self.assertIn("no records of its own", finding["title"])
+
+    def test_plugin_with_more_than_2048_own_records_is_not_a_candidate(self):
+        records = [(0x02000000 + i, "R{}".format(i)) for i in range(2049)]
+        report = self.put(records=records)
+        self.assertNotIn("CH-PLG-008", self.rules(report))
+
+    def test_light_plugin_and_vr_target_are_not_candidates(self):
+        report = self.put(flags=0x200, records=[(0x02000800, "A")])
+        self.assertNotIn("CH-PLG-008", self.rules(report))
+        fixtures.write(self.pkg, "TestMod.esp", fixtures.plugin(records=[(0x02000800, "A")]))
+        report = self.verify("--target", "vr")[1]
+        self.assertNotIn("CH-PLG-008", self.rules(report))
+
+    def test_candidate_names_a_plugin_in_the_package_that_depends_on_it(self):
+        fixtures.write(self.pkg, "TestMod.esp", fixtures.plugin(records=[(0x02000800, "A")]))
+        fixtures.write(self.pkg, "Addon.esp", fixtures.plugin(
+            masters=("Skyrim.esm", "Update.esm", "TestMod.esp"), flags=0x200,
+            records=[(0x03000800, "B")]))
+        report = self.verify()[1]
+        finding = [f for f in report["findings"]
+                   if f["rule"] == "CH-PLG-008" and f["file"].endswith("TestMod.esp")][0]
+        self.assertIn("Addon.esp", finding["detail"])
+
+
+class StandardChecks(Fixture):
+    """0.8.0: CH-PLG-009..012, CH-PKG-013..016, CH-NIF-003, CH-BL-003/004."""
+
+    def rules(self, report):
+        return {f["rule"]: f["severity"] for f in report["findings"]}
+
+    def put(self, name, data, *extra):
+        fixtures.write(self.pkg, name, data)
+        return self.verify(*extra)[1]
+
+    def manifest(self):
+        path = os.path.join(self.tmp, "SHIPPED-MANIFEST.json")
+        self.assertEqual(run_cli(["manifest", self.pkg, "-o", path, "--version", "1.0"])[0], 0)
+        return path
+
+    # ---- plugins
+    def test_next_object_id_at_or_below_the_highest_own_id(self):
+        report = self.put("TestMod.esp", fixtures.plugin(
+            flags=0x200, next_id=0x800, records=[(0x02000800, "A")]))
+        self.assertEqual(self.rules(report).get("CH-PLG-009"), "minor")
+        report = self.put("TestMod.esp", fixtures.plugin(
+            flags=0x200, next_id=0x801, records=[(0x02000800, "A")]))
+        self.assertNotIn("CH-PLG-009", self.rules(report))
+
+    def test_esm_with_a_non_esm_master_in_the_package(self):
+        fixtures.write(self.pkg, "Base.esp", fixtures.plugin(records=[(0x02000800, "Base")]))
+        report = self.put("Addon.esm", fixtures.plugin(
+            masters=("Skyrim.esm", "Base.esp"), flags=0x1, records=[(0x03000800, "Addon")]))
+        self.assertEqual(self.rules(report).get("CH-PLG-010"), "major")
+        # an ESP on an ESP is fine; an ESM on an ESM is fine
+        fixtures.write(self.pkg, "Base.esp", fixtures.plugin(flags=0x1, records=[(0x02000800, "Base")]))
+        report = self.verify()[1]
+        self.assertNotIn("CH-PLG-010", self.rules(report))
+
+    def test_deleted_placed_reference(self):
+        report = self.put("TestMod.esp", fixtures.plugin(
+            flags=0x200, records=[(0x02000800, "A")], deleted=[0x00012345, 0x00012346]))
+        finding = [f for f in report["findings"] if f["rule"] == "CH-PLG-011"][0]
+        self.assertEqual(finding["severity"], "minor")
+        self.assertIn("2 deleted", finding["title"])
+
+    def test_localized_plugin_needs_string_tables(self):
+        data = fixtures.plugin(flags=0x200 | 0x80, records=[(0x02000800, "A")])
+        report = self.put("TestMod.esp", data)
+        self.assertEqual(self.rules(report).get("CH-PLG-012"), "major")
+        fixtures.write(self.pkg, "Strings/TestMod_English.STRINGS", b"\0" * 8)
+        self.assertNotIn("CH-PLG-012", self.rules(self.verify()[1]))
+
+    def test_localized_plugin_with_an_archive_is_a_note_not_a_finding(self):
+        fixtures.write(self.pkg, "TestMod.bsa", fixtures.bsa())
+        report = self.put("TestMod.esp", fixtures.plugin(flags=0x200 | 0x80, records=[(0x02000800, "A")]))
+        self.assertNotIn("CH-PLG-012", self.rules(report))
+        self.assertIn("CH-PLG-012", [n["rule"] for n in report["not_checked"]])
+
+    # ---- archives and names
+    def test_bsa_version_and_size(self):
+        report = self.put("TestMod.bsa", fixtures.bsa(version=104))
+        self.assertEqual(self.rules(report).get("CH-PKG-013"), "major")
+        report = self.put("TestMod.bsa", fixtures.bsa(version=105))
+        self.assertNotIn("CH-PKG-013", self.rules(report))
+        report = self.put("TestMod.bsa", b"NOPE" + b"\0" * 60)
+        self.assertEqual(self.rules(report).get("CH-PKG-013"), "major")
+
+    def test_bsa_named_after_its_plugin_or_not(self):
+        for ok in ("TestMod.bsa", "TestMod - Textures.bsa"):
+            report = self.put(ok, fixtures.bsa())
+            self.assertNotIn("CH-PKG-014", self.rules(report), ok)
+        report = self.put("Elsewhere.bsa", fixtures.bsa())
+        self.assertEqual(self.rules(report).get("CH-PKG-014"), "minor")
+
+    def test_windows_illegal_and_long_paths(self):
+        out = os.path.join(self.tmp, "illegal.zip")
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("TestMod.esp", fixtures.plugin(flags=0x200, records=[(0x02000800, "A")]))
+            z.writestr("textures/aux.dds", b"DDS ")
+            z.writestr("meshes/" + "d" * 210 + ".nif", fixtures.NIF)
+            z.writestr("readme.txt", b"x")
+            z.writestr("License.txt", b"x")
+        report = os.path.join(self.tmp, "r.json")
+        run_cli(["verify", out, "--json", report, "-q"])
+        with open(report, encoding="utf-8") as fh:
+            findings = [f for f in json.load(fh)["findings"] if f["rule"] == "CH-PKG-015"]
+        self.assertEqual(sorted(f["severity"] for f in findings), ["major", "minor"])
+
+    def test_zip_entry_compression(self):
+        out = os.path.join(self.tmp, "bz.zip")
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("TestMod.esp", fixtures.plugin(flags=0x200, records=[(0x02000800, "A")]),
+                       compress_type=zipfile.ZIP_BZIP2)
+            z.writestr("readme.txt", b"x")
+            z.writestr("License.txt", b"x")
+        report = os.path.join(self.tmp, "r.json")
+        run_cli(["verify", out, "--json", report, "-q"])
+        with open(report, encoding="utf-8") as fh:
+            findings = [f for f in json.load(fh)["findings"] if f["rule"] == "CH-PKG-016"]
+        self.assertEqual([f["severity"] for f in findings], ["minor"])
+
+    # ---- meshes
+    def test_oldrim_meshes_are_one_minor_finding_and_an_se_mesh_is_not(self):
+        fixtures.write(self.pkg, "meshes/old2.nif", fixtures.nif(bs_version=83))
+        report = self.put("meshes/old.nif", fixtures.nif(bs_version=83))
+        found = [f for f in report["findings"] if f["rule"] == "CH-NIF-003"]
+        self.assertEqual(len(found), 1, "one finding for the format, not one per file")
+        self.assertEqual(found[0]["severity"], "minor")
+        self.assertIn("2 mesh(es)", found[0]["title"])
+        self.assertIn("Oldrim", found[0]["detail"])
+        fixtures.remove(self.pkg, "meshes/old.nif")
+        fixtures.remove(self.pkg, "meshes/old2.nif")
+        self.assertNotIn("CH-NIF-003", self.rules(self.verify()[1]))
+
+    def test_another_games_mesh_is_major(self):
+        report = self.put("meshes/fo4.nif", fixtures.nif(bs_version=130))
+        self.assertEqual(self.rules(report).get("CH-NIF-003"), "major")
+
+    # ---- baseline save compatibility
+    def test_master_removed_or_reordered_is_major_and_a_new_master_is_minor(self):
+        baseline = self.manifest()
+        report = self.put("TestMod.esp", fixtures.plugin(
+            masters=("Skyrim.esm",), flags=0x200, records=[(0x01000800, "TestSword")]), "--baseline", baseline)
+        self.assertEqual(self.rules(report).get("CH-BL-003"), "major")           # Update.esm removed
+        report = self.put("TestMod.esp", fixtures.plugin(
+            masters=("Update.esm", "Skyrim.esm"), flags=0x200, records=[(0x02000800, "TestSword")]),
+            "--baseline", baseline)
+        self.assertEqual(self.rules(report).get("CH-BL-003"), "major")           # reordered
+        report = self.put("TestMod.esp", fixtures.plugin(
+            masters=("Skyrim.esm", "Update.esm", "Dawnguard.esm"), flags=0x200,
+            records=[(0x03000800, "TestSword")]), "--baseline", baseline)
+        self.assertEqual(self.rules(report).get("CH-BL-003"), "minor")           # appended
+
+    def test_toggling_the_light_flag_is_major(self):
+        baseline = self.manifest()
+        report = self.put("TestMod.esp", fixtures.plugin(records=[(0x02000800, "TestSword")]),
+                          "--baseline", baseline)
+        finding = [f for f in report["findings"] if f["rule"] == "CH-BL-004"][0]
+        self.assertEqual(finding["severity"], "major")
+        self.assertIn("light", finding["title"])
+
+    def test_an_old_baseline_without_flags_is_a_note(self):
+        baseline = self.manifest()
+        with open(baseline, encoding="utf-8") as fh:
+            data = json.load(fh)
+        for meta in data["plugins"].values():
+            meta.pop("flags")
+        with open(baseline, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        report = self.verify("--baseline", baseline)[1]
+        self.assertNotIn("CH-BL-004", self.rules(report))
+        self.assertIn("CH-BL-004", [n["rule"] for n in report["not_checked"]])

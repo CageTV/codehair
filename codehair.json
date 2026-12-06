@@ -1,0 +1,8 @@
+{
+  "allow_secrets": [
+    "tests/test_secrets.py",
+    "codehair/checks/secrets.py",
+    "codehair/checks/__pycache__/*",
+    "bench/mutation.py"
+  ]
+}

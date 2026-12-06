@@ -69,6 +69,22 @@ RULES = {rule.id: rule for rule in (
        "a .pdb/.obj/.lib/.ilk/.exp/.pch/.ncb/.suo/.idb sits inside the package. Harmless in game "
        "but bloat, and a .pdb leaks symbols",
        "entry suffixes of the binary build-artefact set"),
+    _r("CH-PKG-013", "Archive Skyrim SE cannot load", "major", "MEASURED", 0,
+       "a .bsa does not start with the BSA magic, is BSA version 103 (Oblivion) or 104 (Oldrim / "
+       "Skyrim LE) instead of 105, or is over 2 GiB",
+       "the first 12 bytes and the size of every .bsa"),
+    _r("CH-PKG-014", "Archive name matches no plugin", "minor", "MEASURED", 0,
+       "a .bsa is not named `<plugin>.bsa`, `<plugin> - <anything>.bsa` or `<plugin>_<anything>.bsa` "
+       "after any plugin in the package, so the game does not load it by itself",
+       "every .bsa name against the plugin names in the package"),
+    _r("CH-PKG-015", "Path Windows cannot create", "major", "MEASURED", 0,
+       "a path uses a reserved device name (CON, NUL, COM1...), ends in a dot or space, or holds one "
+       "of < > : \" | ? * or a control character (major); a path over 200 characters is minor",
+       "every entry name"),
+    _r("CH-PKG-016", "Zip entry that is encrypted or in an unusual compression", "major", "MEASURED", 0,
+       "a zip entry has the encryption flag (major), or uses a method other than stored/deflate "
+       "(minor: Windows Explorer and some installers cannot extract it)",
+       "the flag bits and compression method of every zip entry"),
 
     # ---------------------------------------------------------------- plugins
     _r("CH-PLG-001", "Plugin cannot be parsed", "blocker", "MEASURED", 0,
@@ -94,6 +110,39 @@ RULES = {rule.id: rule for rule in (
        "the parser reports a compressed record that does not inflate, a duplicate FormID, a "
        "dangling XXXX, or a master index past the master list",
        "Plugin.problems from the independent parser"),
+    _r("CH-PLG-006", "Plugin header version below 1.7", "major", "MEASURED", 0,
+       "a plugin's HEDR version is below 1.7 (Skyrim SE plugins carry 1.7; 0.94 is Oldrim and 0.85 "
+       "is what a tool writes when it never set one), or the header has no HEDR at all",
+       "the HEDR version float of every .esp/.esm/.esl"),
+    _r("CH-PLG-007", "Light plugin Next Object ID above 0xFFF", "minor", "MEASURED", 0,
+       "a light plugin (ESL flag, or a file named .esl) has a header Next Object ID above 0xFFF. "
+       "The game loads it, but the next record added in the Creation Kit or xEdit gets an id a "
+       "light plugin cannot hold, which is where xEdit and TexGen stop (\"invalid ObjectID for a "
+       "light module\")",
+       "the HEDR Next Object ID of every light plugin, with the highest own id for the advice"),
+    _r("CH-PLG-008", "Plugin could be a light plugin", "info", "MEASURED", 0,
+       "a plugin that is not light defines no records of its own, or all its own ids are in "
+       "800-FFF, or it has at most 2048 own records (it then needs its FormIDs compacted). Not "
+       "reported for a VR target. The finding names what to check before renumbering: dependents, "
+       "saves, SkyPatcher/SPID lines, hard-coded ids",
+       "the own record FormIDs of every plugin that is not light"),
+    _r("CH-PLG-009", "Next Object ID not above the highest own id", "minor", "MEASURED", 0,
+       "a plugin's header Next Object ID is at or below the highest object id it defines, so the "
+       "next record added in the Creation Kit or xEdit gets an id that is already in use",
+       "the HEDR Next Object ID against the plugin's own record ids"),
+    _r("CH-PLG-010", "ESM-flagged plugin with a master that is not an ESM", "major", "MEASURED", 0,
+       "a plugin flagged ESM lists a master that is in the package and is neither flagged ESM nor "
+       "light: the game loads the ESM first, so its master is missing",
+       "the ESM flag of each plugin against the flags of its masters in the package"),
+    _r("CH-PLG-011", "Deleted placed reference", "minor", "MEASURED", 0,
+       "a REFR/ACHR/ACRE or projectile/hazard reference record carries the deleted flag (0x20). "
+       "xEdit's cleaning advice is to disable it instead",
+       "the record flags of every placed reference, aggregated per plugin"),
+    _r("CH-PLG-012", "Localized plugin with no string tables", "major", "MEASURED", 0,
+       "a plugin with the localized flag (0x80) ships no Strings/<plugin>_<language>.STRINGS, "
+       ".DLSTRINGS or .ILSTRINGS. A Note instead when the package holds an archive that was not "
+       "opened",
+       "the localized flag against the Strings files in the package"),
 
     # ---------------------------------------------------------------- scripts
     _r("CH-SCR-001", "Script source with no compiled script", "major", "READ", 0,
@@ -179,6 +228,12 @@ RULES = {rule.id: rule for rule in (
     _r("CH-NIF-002", "File does not start with a NIF header", "major", "MEASURED", 0,
        "a .nif does not begin with 'NetImmerse File Format' or 'Gamebryo File Format'",
        "the first bytes of every .nif"),
+    _r("CH-NIF-003", "Mesh is not in Skyrim SE format", "minor", "MEASURED", 0,
+       "a NIF of version 20.2.0.7 has a user version other than 12 or a BS version other than 100. "
+       "BS 83 (Skyrim LE / Oldrim) is minor: SE loads many of them but mesh tools convert them. "
+       "Another game's format (Fallout 3/NV 34, Fallout 4 130, others) is major. One finding per "
+       "format, listing every file",
+       "the binary NIF header of every .nif"),
 
     # ---------------------------------------------------------------- claims
     _r("CH-CLM-001", "Version claim differs from the expected version", "major", "MEASURED", 0,
@@ -202,6 +257,15 @@ RULES = {rule.id: rule for rule in (
        "a --baseline manifest lists a file this package does not contain, so players who "
        "installed the previous release keep a file the new one dropped",
        "baseline manifest paths against the package's entries"),
+    _r("CH-BL-003", "Master list changed since the baseline", "major", "MEASURED", 0,
+       "a plugin in both versions lost a master or has one before an existing one (major: every "
+       "FormID index moves, saves break), or gained one at the end (minor: a new requirement)",
+       "the manifest's master list against the package's plugin"),
+    _r("CH-BL-004", "ESM or light flag changed since the baseline", "major", "MEASURED", 0,
+       "a plugin in both versions toggled its ESM or ESL flag, which moves its load order slot and "
+       "changes how its FormIDs are stored. A Note when the baseline stores no flags (written "
+       "before CodeHair 0.8.0)",
+       "the manifest's flag bits against the package's plugin"),
 )}
 
 

@@ -60,6 +60,14 @@ def decode(items):
     return out
 
 
+def flags_of(package, path):
+    """The ESM and light flag bits of a plugin: what decides its load order slot."""
+    try:
+        return esp.parse(package.read(path)).flags & (esp.ESM | esp.ESL)
+    except esp.PluginError:
+        return None
+
+
 def build_manifest(package, version=None, records=True):
     files, plugins = {}, {}
     for entry in package.entries:
@@ -70,7 +78,9 @@ def build_manifest(package, version=None, records=True):
             found, masters = fingerprints(package, entry.path)
             if found is not None:
                 # The master list is what lets a diff know whether a FormID index COULD have moved.
-                plugins[entry.path] = {"masters": masters, "records": encode(found)}
+                plugin_flags = flags_of(package, entry.path)
+                plugins[entry.path] = {"masters": masters, "flags": plugin_flags,
+                                       "records": encode(found)}
     return {
         "schema": MANIFEST_SCHEMA,
         "version": version,
@@ -285,4 +295,73 @@ def baseline_records_present(ctx):
                            "If the removal is intended, record it in the new manifest "
                            "deliberately.".format(", ".join(removed[:5])),
                            path, "MEASURED", records=tuple(removed)))
+    return out
+
+
+def _current_plugins(ctx):
+    from .plugins import _plugins  # local: keeps the module graph flat
+    return {entry.path: plugin for entry, plugin, error in _plugins(ctx) if plugin is not None}
+
+
+@rule("CH-BL-003")
+def baseline_masters(ctx):
+    """A plugin's master list is how a save finds its records: moving one moves every FormID's index."""
+    if not ctx.baseline:
+        return []
+    current = _current_plugins(ctx)
+    out = []
+    for path, was in sorted((ctx.baseline.get("plugins") or {}).items()):
+        plugin = current.get(path)
+        old = was.get("masters")
+        if plugin is None or old is None:
+            continue
+        new = plugin.masters
+        old_low, new_low = [m.lower() for m in old], [m.lower() for m in new]
+        if old_low == new_low:
+            continue
+        removed = [m for m in old if m.lower() not in new_low]
+        added = [m for m in new if m.lower() not in old_low]
+        if removed or new_low[:len(old_low)] != old_low:
+            out.append(Finding("CH-BL-003", "major",
+                               "Master list changed in a way that moves FormID indexes: {}".format(path),
+                               "Before: {}. Now: {}. A master removed, or put before an existing one, "
+                               "changes the index in every FormID of this plugin, so saves made with "
+                               "the previous release no longer point at the right records.".format(
+                                   ", ".join(old), ", ".join(new)), path, "MEASURED"))
+        elif added:
+            out.append(Finding("CH-BL-003", "minor",
+                               "New master since the baseline: {}".format(", ".join(added)),
+                               "{} now needs {}. Saves stay valid, but players without it cannot load "
+                               "the plugin: state it as a requirement.".format(path, ", ".join(added)),
+                               path, "MEASURED"))
+    return out
+
+
+@rule("CH-BL-004")
+def baseline_flags(ctx):
+    """The ESM or light flag changes which load order slot a plugin takes: saves lose their place."""
+    if not ctx.baseline:
+        return []
+    current = _current_plugins(ctx)
+    out, unknown = [], False
+    for path, was in sorted((ctx.baseline.get("plugins") or {}).items()):
+        plugin = current.get(path)
+        if plugin is None:
+            continue
+        if was.get("flags") is None:
+            unknown = True
+            continue
+        changed = (plugin.flags ^ was["flags"]) & (esp.ESM | esp.ESL)
+        if changed:
+            what = ", ".join(name for bit, name in ((esp.ESL, "light (ESL)"), (esp.ESM, "master (ESM)"))
+                             if changed & bit)
+            out.append(Finding("CH-BL-004", "major",
+                               "Plugin flag changed since the baseline: {}".format(what),
+                               "{} changed its {} flag. The flag decides the load order slot and, for "
+                               "a light plugin, how FormIDs are stored, so an existing save no longer "
+                               "finds this plugin's records. Treat it as a new plugin: new game, or "
+                               "a save-safe conversion.".format(path, what), path, "MEASURED"))
+    if unknown:
+        out.append(Note("CH-BL-004", "the baseline was written before CodeHair 0.8.0 and stores no "
+                                     "plugin flags, so a changed ESL/ESM flag could not be checked"))
     return out

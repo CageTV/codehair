@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.8.0 — the standard QA checks
+
+Eleven rules, the checks xEdit, the mod managers and the release review do by hand, now run in one pass.
+
+- **`CH-PLG-009`** (minor): Next Object ID at or below the highest own id, any plugin: the next record added in the
+  Creation Kit or xEdit would reuse an id. **`CH-PLG-010`** (major): an ESM-flagged plugin whose master in the package
+  is not an ESM (the ESM loads first, so the master is missing). **`CH-PLG-011`** (minor): deleted placed references
+  (flag 0x20), aggregated per plugin. **`CH-PLG-012`** (major): a localized plugin with no Strings tables (a Note when
+  the package holds an archive that was not opened).
+- **`CH-PKG-013`** (major): a BSA that is not version 105 (104 is Oldrim, 103 Oblivion), has no BSA magic, or is over
+  2 GiB. **`CH-PKG-014`** (minor): a BSA named after no plugin in the package, so the game does not load it by itself.
+  **`CH-PKG-015`**: a path Windows cannot create (major) or longer than 200 characters (minor). **`CH-PKG-016`**: an
+  encrypted zip entry (major) or one in a compression Windows Explorer lacks (minor).
+- **`CH-NIF-003`**: a mesh not in Skyrim SE format (NIF user version 12 / BS version 100). Oldrim (BS 83) is minor,
+  because SE loads many of them; another game's format is major. One finding per format, listing every file: the first
+  version reported 130 separate findings on one road mod and called them major, found by running it on a real mod.
+- **`CH-BL-003`**: against a baseline, a master removed or put before an existing one moves every FormID index and
+  breaks saves (major); a master added at the end is a new requirement (minor). **`CH-BL-004`**: the ESM or light flag
+  toggled since the baseline (major). The manifest now stores each plugin's flags; a baseline written before 0.8.0
+  gives a Note instead.
+- The inventory reads a BSA's header without reading the archive, and keeps going past a zip entry Python cannot
+  read (encrypted, Deflate64) instead of failing the whole run.
+- 53 rules, all covered by the mutation gate; 102 tests. Run on the Northern Vanaheimr Roads folder of the wild list:
+  `Landscape Fixes.esp` is a light plugin with valid ids 800-822 but Next Object ID 14DCF (CH-PLG-007, set it to 823),
+  and 130 Oldrim meshes (CH-NIF-003, minor); the main plugin (11,000 own records) is correctly not an ESL candidate.
+
+## 0.7.0 — plugin headers and light plugins
+
+- **New rule `CH-PLG-006`** (major): a plugin whose header version is below 1.7. A Skyrim SE plugin carries 1.7; 0.94
+  is Oldrim and 0.85 is what a tool writes when it never set one (ITB Wildlife shipped 0.85 for three releases after
+  a Spriggit round trip). Also reports a header with no HEDR.
+- **New rule `CH-PLG-007`** (minor): a light plugin whose header Next Object ID is above `0xFFF`. The game loads it,
+  but the next record added in the Creation Kit or xEdit gets an id a light plugin cannot hold, which is where xEdit
+  and TexGen stop ("invalid ObjectID ... for a light module"). The finding gives the Next Object ID to set.
+- **New rule `CH-PLG-008`** (info): a plugin that is not light but would fit: no records of its own (flag only), all
+  own ids already in 800-FFF (flag only), or at most 2048 own records (compact, then flag). It names what to check
+  before renumbering (dependents, also in the package, saves, SkyPatcher/SPID/KID lines, hard-coded ids). Not run for
+  `--target vr`.
+- **A file named `.esl` is light** for `CH-PLG-003/005/007` even without the ESL flag, as the game treats it.
+- The clean fixture's plugins are now light (a clean package must stay at zero findings, and a non-light plugin is
+  now a candidate). Tests cover all three rules; run on the real ITB 0.85 plugin and the real NVR Bruma ESL with two
+  own ids above 0xFFF, CH-PLG-006 and CH-PLG-003 + CH-PLG-007 go red and the fixed file is clean.
+- 42 rules, all covered by the mutation gate; 88 tests.
+
 ## 0.6.0 — secrets and personal data
 
 - **New rules `CH-SEC-001..003`**: a credential in a file (vendor token formats anywhere, including binary strings; a

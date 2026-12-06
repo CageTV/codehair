@@ -13,8 +13,18 @@ import struct
 
 # Real Papyrus magic, measured on shipped .pex files: FA 57 C0 DE, then version 03 02.
 PEX = b"\xfa\x57\xc0\xde" + b"\x03\x02" + b"\0" * 30
-NIF = (b"Gamebryo File Format, Version 20.2.0.7\n" + b"\0" * 24
-       + b"\x08RootNode" + b"\0" * 8)
+def nif(bs_version=100, user_version=12):
+    """A NIF header as Skyrim writes it: text line, version 20.2.0.7, endian, user version, block
+    count, BS version. SE is user 12 / BS 100; Oldrim is 12 / 83."""
+    return (b"Gamebryo File Format, Version 20.2.0.7\n" + struct.pack("<IBIII", 0x14020007, 1,
+            user_version, 0, bs_version) + b"\x08RootNode" + b"\0" * 8)
+
+
+def bsa(version=105, size=64):
+    return b"BSA\0" + struct.pack("<I", version) + b"\0" * (size - 8)
+
+
+NIF = nif()
 PSC = b"Scriptname TestScript\n"
 INFO_XML = (b'<?xml version="1.0" encoding="utf-8"?>\n'
             b"<fomod><Name>Test Mod</Name><Author>Test</Author><Version>1.0.0</Version></fomod>\n")
@@ -54,8 +64,12 @@ def vmad(scripts):
     return out
 
 
-def plugin(masters=("Skyrim.esm", "Update.esm"), records=(), flags=0):
-    body = subrec(b"HEDR", struct.pack("<fII", 1.7, len(records), 0x800))
+def plugin(masters=("Skyrim.esm", "Update.esm"), records=(), flags=0, version=1.7, next_id=None,
+           deleted=()):
+    if next_id is None:        # what the Creation Kit would write: one above the highest own id
+        own = [r[0] & 0x00FFFFFF for r in records if (r[0] >> 24) == len(masters)]
+        next_id = max(own) + 1 if own else 0x800
+    body = subrec(b"HEDR", struct.pack("<fII", version, len(records), next_id))
     for master in masters:
         body += subrec(b"MAST", master.encode("ascii") + b"\0") + subrec(b"DATA", b"\0" * 8)
     data = record(b"TES4", 0, body, flags=flags)
@@ -65,6 +79,8 @@ def plugin(masters=("Skyrim.esm", "Update.esm"), records=(), flags=0):
         if len(item) > 2:                       # (formid, edid, vmad payload): a record with scripts attached
             body += subrec(b"VMAD", item[2])
         data += record(b"WEAP", formid, body + subrec(b"DATA", b"\0" * 8))
+    for formid in deleted:                     # placed references carrying the deleted flag (0x20)
+        data += record(b"REFR", formid, b"", flags=0x20)
     return data
 
 
@@ -84,7 +100,7 @@ def remove(root, rel):
 def build_clean(dest):
     """A package that must produce zero findings. Every other fixture is this one, broken."""
     os.makedirs(dest, exist_ok=True)
-    write(dest, "TestMod.esp", plugin(records=[(0x02000800, "TestSword")]))
+    write(dest, "TestMod.esp", plugin(flags=0x200, records=[(0x02000800, "TestSword")]))
     write(dest, "readme.txt", b"Test Mod\r\n")
     write(dest, "License.txt", b"MIT\r\n")
     write(dest, "meshes/test.nif", NIF)
@@ -93,5 +109,5 @@ def build_clean(dest):
     write(dest, "Scripts/Source/TestScript.psc", PSC)
     write(dest, "fomod/Info.xml", INFO_XML)
     write(dest, "fomod/ModuleConfig.xml", MODULE_XML)
-    write(dest, "options/optional.esp", plugin(records=[(0x02000900, "OptionalSword")]))
+    write(dest, "options/optional.esp", plugin(flags=0x200, records=[(0x02000900, "OptionalSword")]))
     return dest

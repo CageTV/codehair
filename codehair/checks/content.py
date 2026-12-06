@@ -150,6 +150,50 @@ def nif_header(ctx):
     return out
 
 
+@rule("CH-NIF-003")
+def nif_format(ctx):
+    """Meshes not in Skyrim SE format (NIF user version 12 / BS version 100).
+
+    Oldrim meshes (BS 83) are minor: Skyrim SE loads many of them, so a mod that ships them can
+    work, but they are what mesh tools exist to convert. Another game's format (Fallout 3/NV 34,
+    Fallout 4 130, anything else) is major. One finding per kind, not one per file: a mod can ship
+    hundreds.
+    """
+    kinds = {}
+    for e in ctx.entries():
+        if not e.path.lower().endswith(".nif"):
+            continue
+        head = ctx.package.head(e.path, 160)
+        line = head.find(b"\n")
+        if line < 0 or not any(head.startswith(m) for m in NIF_MAGIC):
+            continue                                    # CH-NIF-002 reports it
+        body = head[line + 1:]
+        if len(body) < 17 or int.from_bytes(body[:4], "little") != 0x14020007:
+            continue                                    # another NIF version: not judged here
+        user = int.from_bytes(body[5:9], "little")
+        bs = int.from_bytes(body[13:17], "little") if user >= 3 else 0
+        if user == 12 and bs == 100:
+            continue
+        kinds.setdefault((user, bs), []).append(e.path)
+    out = []
+    for (user, bs), paths in sorted(kinds.items()):
+        oldrim = (user, bs) == (12, 83)
+        label = {(12, 83): "Skyrim LE / Oldrim", (11, 34): "Fallout 3 / New Vegas",
+                 (12, 130): "Fallout 4"}.get((user, bs))
+        what = "{} (user {} / BS {})".format(label, user, bs) if label else "user {} / BS {}".format(user, bs)
+        advice = ("Skyrim SE loads many Oldrim meshes, so these may work, but converting them (Cathedral "
+                  "Assets Optimizer) is the supported way and the usual fix when one misbehaves."
+                  if oldrim else
+                  "Skyrim SE meshes are user 12 / BS 100; this format is not one the game reads as is.")
+        out.append(Finding("CH-NIF-003", "minor" if oldrim else "major",
+                           "{} mesh(es) are not Skyrim SE format: {}".format(len(paths), what),
+                           "{}. First: {}{}. {}".format(
+                               what, ", ".join(paths[:3]), " (+{} more)".format(len(paths) - 3)
+                               if len(paths) > 3 else "", advice),
+                           paths[0], "MEASURED", files=tuple(paths)))
+    return out
+
+
 # ---------------------------------------------------------------- claims
 
 def _version_claims(ctx):

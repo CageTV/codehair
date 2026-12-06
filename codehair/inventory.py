@@ -25,10 +25,13 @@ class Entry:
 
 
 class Package:
-    def __init__(self, label, entries, reader):
+    def __init__(self, label, entries, reader, head_reader=None, zip_meta=None):
         self.label = label
         self.entries = list(entries)
         self._reader = reader
+        self._head_reader = head_reader
+        # {entry name: (zip flag bits, compression type)} for a zip; empty for a folder.
+        self.zip_meta = zip_meta or {}
 
     @property
     def names_lower(self):
@@ -42,6 +45,15 @@ class Package:
         for e in self.entries:
             if e.path.lower() == path.lower():
                 return self._reader(e.path)
+        raise KeyError(path)
+
+    def head(self, path, count=64):
+        """The first `count` bytes of one entry, without reading the rest (a BSA can be gigabytes)."""
+        for e in self.entries:
+            if e.path.lower() == path.lower():
+                if self._head_reader is not None:
+                    return self._head_reader(e.path, count)
+                return self._reader(e.path)[:count]
         raise KeyError(path)
 
     def select(self, predicate):
@@ -101,22 +113,33 @@ def _folder(root, hashes=True):
         with open(os.path.join(root, *rel.split("/")), "rb") as f:
             return f.read()
 
-    return Package(root, entries, reader)
+    def head_reader(rel, count, root=root):
+        with open(os.path.join(root, *rel.split("/")), "rb") as f:
+            return f.read(count)
+
+    return Package(root, entries, reader, head_reader)
 
 
 def _zip(path):
     zf = zipfile.ZipFile(path)
     entries = []
+    meta = {}
     for info in zf.infolist():
         if info.is_dir():
             continue
+        meta[info.filename] = (info.flag_bits, info.compress_type)
         h = hashlib.sha256()
         size = 0
-        with zf.open(info) as fp:
-            for chunk in iter(lambda: fp.read(CHUNK), b""):
-                h.update(chunk)
-                size += len(chunk)
-        entries.append(Entry(info.filename, size, h.hexdigest()))
+        try:
+            with zf.open(info) as fp:
+                for chunk in iter(lambda: fp.read(CHUNK), b""):
+                    h.update(chunk)
+                    size += len(chunk)
+            entries.append(Entry(info.filename, size, h.hexdigest()))
+        except (RuntimeError, NotImplementedError, zipfile.BadZipFile):
+            # Encrypted, or a compression Python cannot read: the entry is listed with its stored
+            # size and no digest, and CH-PKG-016 reports it instead of the whole run failing here.
+            entries.append(Entry(info.filename, info.file_size, ""))
 
     def reader(name, path=path):
         # Reopen per read: a held ZipFile keeps a Windows handle, and the caller then cannot delete
@@ -124,7 +147,11 @@ def _zip(path):
         with zipfile.ZipFile(path) as zf, zf.open(name) as fp:
             return fp.read()
 
-    return Package(path, entries, reader)
+    def head_reader(name, count, path=path):
+        with zipfile.ZipFile(path) as zf, zf.open(name) as fp:
+            return fp.read(count)
+
+    return Package(path, entries, reader, head_reader, meta)
 
 
 def hash_file(path):

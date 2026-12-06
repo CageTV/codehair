@@ -52,6 +52,24 @@ class Plugin:
     def is_master_file(self):
         return bool(self.header.flags & ESM)
 
+    def _hedr(self):
+        for tag, value in subrecs(self.header.body, problems=[]):
+            if tag == "HEDR" and len(value) >= 12:
+                return struct.unpack_from("<fII", value, 0)
+        return None
+
+    @property
+    def header_version(self):
+        """The HEDR version float (1.7 for a Skyrim SE plugin, 0.94 for LE), or None without a HEDR."""
+        hedr = self._hedr()
+        return hedr[0] if hedr else None
+
+    @property
+    def next_object_id(self):
+        """The HEDR Next Object ID: what the Creation Kit and xEdit hand to the next new record."""
+        hedr = self._hedr()
+        return hedr[2] if hedr else None
+
     def new_records(self):
         """Records this plugin defines. In-file, a plugin's own index is len(masters)."""
         own = len(self.masters)
