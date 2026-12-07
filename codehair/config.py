@@ -47,6 +47,9 @@ DEFAULTS = {
     "papyrus_log": None,
     # An MO2 profile folder (plugins.txt) so CH-PAP-004 knows which plugins are really active.
     "load_order_dir": None,
+    # A suppression file for the Papyrus review: findings listed there are accepted (written by
+    # `codehair papyrus --write-suppress FILE --reason ...`) and left out of CH-PAP-001..010.
+    "papyrus_suppress": None,
     # Default gate: blocker / major / minor / none.
     "fail_on": "major",
 }
@@ -75,7 +78,7 @@ def _check(cfg):
     cfg["allowed_source_dirs"] = [d.strip("/").lower() for d in cfg["allowed_source_dirs"]]
     cfg["known_masters"] = [m.lower() for m in cfg["known_masters"]]
     cfg["official_master_patterns"] = [p.lower() for p in cfg["official_master_patterns"]]
-    for key in ("champollion", "papyrus_log", "load_order_dir"):
+    for key in ("champollion", "papyrus_log", "load_order_dir", "papyrus_suppress"):
         if cfg[key] is not None and not isinstance(cfg[key], str):
             raise ConfigError("{} must be a path string or null".format(key))
     if not isinstance(cfg["papyrus"], bool):

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.0 — one tool: the standalone mod-issue-finder moves in
+
+CodeHair is now the only tool. The standalone `mod-issue-finder` is retired (its repo is archived); everything it did
+is here.
+
+- **New command `codehair papyrus`**: the Papyrus review on its own, with all of the engine's options: a mod (`--mod`,
+  by name with `--mods-dir`), a plugin (`--plugin`), every enabled mod in an MO2 profile (`--profile`, `--limit N`,
+  highest priority first), a real Papyrus log (`--log`), accepted findings (`--suppress`, `--write-suppress`,
+  `--reason`), a diff against an earlier run (`--baseline`, `--only-new`), `--only` checks and `--self-test` (the
+  13-check calibration, including Last Seed's `ArnleifChest`). Reports go to `./codehair-papyrus-reports/<stamp>/`.
+  `--champollion PATH` is found like everywhere else in CodeHair.
+- **`verify --suppress FILE`** (and `papyrus_suppress` in `codehair.json`): the same suppression file, applied to
+  `CH-PAP-001..010`. **`verify --only PREFIXES`**: run a subset of rules (`--only CH-PAP,CH-PLG-006`); a baseline still
+  compares bytes with it.
+- **Docs moved in**: `docs/PAPYRUS-REVIEW.md` (the standalone's README), `docs/PAPYRUS-LESSONS.md` (how to triage each
+  finding) and `docs/PAPYRUS-FIELD-NOTES.md` (what it found on real mods), with the commands rewritten. `SKILL.md` is
+  now in the repo too.
+- The vendored engine is unchanged (1.1.2, byte-identical to the standalone's last release).
+- 53 rules, mutation gate 53/53; 108 tests.
+
 ## 0.8.0 — the standard QA checks
 
 Eleven rules, the checks xEdit, the mod managers and the release review do by hand, now run in one pass.

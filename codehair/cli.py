@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from . import __version__, config, inventory, report, scope
@@ -40,7 +41,9 @@ def _emit(path, text):
 
 def _verify(args):
     try:
-        package = inventory.open_package(args.package, hashes=not getattr(args, "only", None))
+        # A scan that never compares bytes with a baseline does not need a digest of every file.
+        package = inventory.open_package(
+            args.package, hashes=not (getattr(args, "only", None) and not args.baseline))
     except inventory.PackageError as exc:
         return _fail(str(exc))
     try:
@@ -50,6 +53,7 @@ def _verify(args):
                                         "champollion": args.champollion,
                                         "papyrus_log": args.papyrus_log,
                                         "load_order_dir": args.load_order_dir,
+                                        "papyrus_suppress": getattr(args, "suppress", None),
                                         "papyrus": False if args.no_papyrus else None})
     except config.ConfigError as exc:
         return _fail("config: {}".format(exc))
@@ -181,6 +185,11 @@ def build_parser():
     v.add_argument("--load-order-dir", help="an MO2 profile folder (plugins.txt): CH-PAP-004 then knows "
                                             "which plugins are active")
     v.add_argument("--no-papyrus", action="store_true", help="skip the CH-PAP Papyrus review (it is the slow part)")
+    v.add_argument("--only", type=_rule_prefixes, metavar="PREFIXES",
+                   help="run only these rules: comma-separated ids or id prefixes, e.g. CH-PLG,CH-PKG-013")
+    v.add_argument("--suppress", metavar="FILE",
+                   help="a suppression file for the Papyrus review: findings listed there are accepted and "
+                        "left out (write one with `codehair papyrus --write-suppress FILE --reason ...`)")
     v.add_argument("--profile", choices=("release", "installed"),
                    help="release (default): a package being published. installed: a folder in a modlist")
     v.add_argument("--target", choices=config.TARGETS, help="se / ae / vr / le")
@@ -208,6 +217,11 @@ def build_parser():
                    papyrus_log=None, champollion=None, load_order_dir=None, no_papyrus=True, profile="installed",
                    target=None, lines=False)
 
+    sub.add_parser("papyrus", add_help=False,
+                   help="the Papyrus review on its own: a mod, a plugin, or every mod in an MO2 profile "
+                        "(--profile), with a Papyrus log, suppression and a baseline diff; "
+                        "`codehair papyrus --help` lists the options")
+
     m = sub.add_parser("manifest", help="write the baseline manifest for this package")
     m.add_argument("package")
     m.add_argument("-o", "--output", default="-")
@@ -230,7 +244,47 @@ def build_parser():
     return p
 
 
+def _rule_prefixes(text):
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def _papyrus(argv):
+    """`codehair papyrus ...`: the vendored Papyrus review, run on its own.
+
+    verify runs it on one package; this is the same engine for a whole MO2 profile (--profile, --limit),
+    a mod by name (--mods-dir/--mod), a plugin (--plugin), a real log (--log), accepted findings
+    (--suppress/--write-suppress/--reason) and a diff against an earlier run (--baseline/--only-new).
+    Every option is the engine's own; this adds Champollion discovery and a default report folder.
+    """
+    import subprocess
+    import tempfile
+    import time
+
+    from .checks import papyrus as pap
+
+    args = list(argv)
+    env = dict(os.environ)
+    champ = None
+    if "--champollion" in args:
+        at = args.index("--champollion")
+        if at + 1 >= len(args):
+            return _fail("--champollion needs a path")
+        champ = args[at + 1]
+        del args[at:at + 2]
+    champ = champ or pap.champollion(config.load(None))
+    if champ:
+        env["CHAMPOLLION"] = champ
+    env.setdefault("MOD_ISSUE_FINDER_CACHE", os.path.join(tempfile.gettempdir(), "codehair-mif-cache"))
+    asking = {"--self-test", "-h", "--help"} & set(args)
+    if not asking and not any(a == "--out" or a.startswith("--out=") for a in args):
+        args += ["--out", os.path.join("codehair-papyrus-reports", time.strftime("%Y%m%d-%H%M%S"))]
+    return subprocess.run([sys.executable, "-B", pap.VENDOR] + args, env=env).returncode
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "papyrus":
+        return _papyrus(argv[1:])
     args = build_parser().parse_args(argv)
     return args.func(args)
 

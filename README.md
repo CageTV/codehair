@@ -5,8 +5,9 @@ publish; it says what is *provably* wrong, with a rule id, a severity and an evi
 never fixes anything and never guesses about game behaviour.
 
 It reads a package and writes a report; it never touches the game install. Since 0.4.0 it also runs the
-Papyrus/plugin-binding review (`mod-issue-finder`, vendored), so one command covers the package *and* the scripts
-inside it.
+Papyrus/plugin-binding review (the former standalone `mod-issue-finder`, now only here), so one command covers the
+package *and* the scripts inside it. Since 0.9.0, `codehair papyrus` runs that review on its own: a mod, a plugin or
+a whole MO2 profile (see [docs/PAPYRUS-REVIEW.md](docs/PAPYRUS-REVIEW.md)).
 
 ```
 python -m codehair verify TestMod/ --baseline SHIPPED-MANIFEST.json --expect-version 1.2.0
@@ -157,9 +158,9 @@ A zip is never extracted whole: only plugins, scripts and archives are written t
 passes the same unsafe-path test as `CH-PKG-001`, and the folder is removed at exit. Without Champollion, a
 package that ships only `.pex` is reported as *could not check*, never as clean. `--no-papyrus` skips the family.
 
-`mod-issue-finder` stays a standalone tool too (github.com/CageTV/mod-issue-finder: profile surveys, a log-first
-workflow, suppression files and `--baseline`). The copy in `codehair/vendor/` is run as a subprocess and updated by
-replacing that one file.
+The standalone `mod-issue-finder` is retired (github.com/CageTV/mod-issue-finder is archived): profile surveys, the
+log-first workflow, suppression files and `--baseline` are `codehair papyrus`, and `verify` takes `--suppress` and
+`--only`. The engine in `codehair/vendor/` is run as a subprocess.
 
 ## Config: `codehair.json`
 

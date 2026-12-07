@@ -133,6 +133,8 @@ def _finder(ctx):
             cmd += ["--log", log]
         if ctx.cfg.get("load_order_dir"):
             cmd += ["--profile-dir", ctx.cfg["load_order_dir"]]
+        if ctx.cfg.get("papyrus_suppress"):
+            cmd += ["--suppress", ctx.cfg["papyrus_suppress"]]
         try:
             run = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=FINDER_TIMEOUT)
         except subprocess.TimeoutExpired:

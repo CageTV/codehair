@@ -823,3 +823,69 @@ class StandardChecks(Fixture):
         report = self.verify("--baseline", baseline)[1]
         self.assertNotIn("CH-BL-004", self.rules(report))
         self.assertIn("CH-BL-004", [n["rule"] for n in report["not_checked"]])
+
+
+class PapyrusCommand(Fixture):
+    """0.9.0: `codehair papyrus`, verify --suppress, verify --only."""
+
+    def test_papyrus_command_runs_the_engine_self_test(self):
+        import subprocess
+        run = subprocess.run([sys.executable, "-B", "-m", "codehair", "papyrus", "--self-test"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=300)
+        # 2 = the real-mod fixtures are not installed on this machine: the engine's own "not a clean result"
+        self.assertIn(run.returncode, (0, 2), run.stdout[-600:] + run.stderr[-300:])
+        self.assertNotIn("FAIL ", run.stdout)
+        self.assertIn("PASS  suppression", run.stdout)
+        self.assertIn("PASS  baseline diff", run.stdout)
+
+    def test_papyrus_help_is_the_engines_help_and_lists_the_survey_options(self):
+        import subprocess
+        run = subprocess.run([sys.executable, "-B", "-m", "codehair", "papyrus", "--help"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0)
+        for option in ("--profile", "--limit", "--suppress", "--write-suppress", "--baseline", "--only-new"):
+            self.assertIn(option, run.stdout)
+
+    def test_papyrus_command_is_listed_in_the_main_help(self):
+        import subprocess
+        run = subprocess.run([sys.executable, "-B", "-m", "codehair", "--help"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertIn("papyrus", run.stdout)
+
+    def test_suppress_file_reaches_the_finder(self):
+        from codehair.checks import papyrus
+        seen = []
+
+        def fake_run(cmd, **kwargs):
+            seen.append(cmd)
+            raise OSError("no finder in this test")
+
+        real = papyrus.subprocess.run
+        papyrus.subprocess.run = fake_run
+        try:
+            self.verify("--suppress", os.path.join(self.tmp, "accepted.json"))
+        finally:
+            papyrus.subprocess.run = real
+        self.assertTrue(seen, "the finder was not started")
+        cmd = seen[0]
+        self.assertEqual(cmd[cmd.index("--suppress") + 1], os.path.join(self.tmp, "accepted.json"))
+
+    def test_suppress_must_be_a_path_in_the_config(self):
+        cfg = os.path.join(self.tmp, "codehair.json")
+        with open(cfg, "w", encoding="utf-8") as fh:
+            fh.write('{"papyrus_suppress": 5}')
+        code, out = run_cli(["verify", self.pkg, "--config", cfg, "-q"])
+        self.assertEqual(code, 2)
+
+    def test_only_limits_the_rules_that_run(self):
+        fixtures.write(self.pkg, "TestMod.esp", fixtures.plugin(
+            flags=0x200, version=0.85, records=[(0x02000800, "A")]))
+        fixtures.remove(self.pkg, "readme.txt")
+        code, report, _ = self.verify("--only", "CH-PLG")
+        rules_hit = {f["rule"] for f in report["findings"]}
+        self.assertIn("CH-PLG-006", rules_hit)
+        self.assertTrue(all(r.startswith("CH-PLG") for r in rules_hit), rules_hit)
+        self.assertLess(report["rules_run"], 20)
+        # a full id works too, and a baseline still compares bytes with --only
+        code, report, _ = self.verify("--only", "CH-PLG-006,CH-PKG-009")
+        self.assertEqual({f["rule"] for f in report["findings"]}, {"CH-PLG-006", "CH-PKG-009"})
