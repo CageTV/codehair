@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1 — no personal path in the docs
+
+`SKILL.md` examples use `C:/Users/<you>/` instead of a real user folder. No code change.
+
 ## 0.10.0 — the FOMOD installer schema (Vortex and MO2)
 
 Two rules for the one file every mod manager reads before it installs anything, `fomod/ModuleConfig.xml`. Found by a

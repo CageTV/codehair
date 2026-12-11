@@ -16,7 +16,7 @@ anything and never claims what happens in game. Full manual: `README.md`; every 
 export CHAMPOLLION="C:/Skyrim-Claude Code Modder's Toolkit/tools/Champollion/Champollion.exe"
 bash ".claude/skills/codehair/codehair.sh" verify "E:/WorkSpace/Claude outputs/<Mod>-release/<Mod> 1.2.1.zip" \
      --baseline "<previous release record>/SHIPPED-MANIFEST.json" --expect-version 1.2.1 \
-     --papyrus-log "C:/Users/JulioV/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log" \
+     --papyrus-log "C:/Users/<you>/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log" \
      --load-order-dir "C:/Modlists/Tabula/profiles/tabula rasa!" --config codehair.json \
      --json report.json --markdown report.md
 ```
@@ -40,7 +40,7 @@ The engine behind `CH-PAP-001..010`, with all of its options: a mod, a plugin, o
 codehair papyrus --mod "C:/Modlists/Tabula/mods/Last Seed"                       # a folder
 codehair papyrus --mods-dir "C:/Modlists/Tabula/mods" --mod "Last Seed"          # a mod by name
 codehair papyrus --profile-dir "C:/Modlists/Tabula/profiles/tabula rasa!" --profile --limit 40 \
-                 --log "C:/Users/JulioV/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log"
+                 --log "C:/Users/<you>/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log"
 codehair papyrus --mod X --write-suppress accepted.json --reason "tested in game"   # accept what you vouch for
 codehair papyrus --mod X --suppress accepted.json --baseline last/findings.json --only-new   # only what is new
 codehair papyrus --self-test --mods-dir "C:/Modlists/Tabula/mods"                  # the calibration (13 checks)
