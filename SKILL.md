@@ -16,8 +16,8 @@ anything and never claims what happens in game. Full manual: `README.md`; every 
 export CHAMPOLLION="C:/Skyrim-Claude Code Modder's Toolkit/tools/Champollion/Champollion.exe"
 bash ".claude/skills/codehair/codehair.sh" verify "E:/WorkSpace/Claude outputs/<Mod>-release/<Mod> 1.2.1.zip" \
      --baseline "<previous release record>/SHIPPED-MANIFEST.json" --expect-version 1.2.1 \
-     --papyrus-log "C:/Users/you/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log" \
-     --load-order-dir "C:/Modlists/MyList/profiles/My Profile" --config codehair.json \
+     --papyrus-log "C:/Users/JulioV/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log" \
+     --load-order-dir "C:/Modlists/Tabula/profiles/tabula rasa!" --config codehair.json \
      --json report.json --markdown report.md
 ```
 
@@ -37,13 +37,13 @@ bash ".claude/skills/codehair/codehair.sh" verify "E:/WorkSpace/Claude outputs/<
 The engine behind `CH-PAP-001..010`, with all of its options: a mod, a plugin, or every enabled mod in an MO2 profile.
 
 ```bash
-codehair papyrus --mod "C:/Modlists/MyList/mods/Last Seed"                       # a folder
-codehair papyrus --mods-dir "C:/Modlists/MyList/mods" --mod "Last Seed"          # a mod by name
-codehair papyrus --profile-dir "C:/Modlists/MyList/profiles/My Profile" --profile --limit 40 \
-                 --log "C:/Users/you/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log"
+codehair papyrus --mod "C:/Modlists/Tabula/mods/Last Seed"                       # a folder
+codehair papyrus --mods-dir "C:/Modlists/Tabula/mods" --mod "Last Seed"          # a mod by name
+codehair papyrus --profile-dir "C:/Modlists/Tabula/profiles/tabula rasa!" --profile --limit 40 \
+                 --log "C:/Users/JulioV/Documents/My Games/Skyrim Special Edition/Logs/Script/Papyrus.0.log"
 codehair papyrus --mod X --write-suppress accepted.json --reason "tested in game"   # accept what you vouch for
 codehair papyrus --mod X --suppress accepted.json --baseline last/findings.json --only-new   # only what is new
-codehair papyrus --self-test --mods-dir "C:/Modlists/MyList/mods"                  # the calibration (13 checks)
+codehair papyrus --self-test --mods-dir "C:/Modlists/Tabula/mods"                  # the calibration (13 checks)
 ```
 
 Reports go to `./codehair-papyrus-reports/<stamp>/` (`report.md`, `findings.json`). `codehair papyrus --help` lists every
@@ -91,8 +91,8 @@ exception only.
 ## Keep it honest (run after any change to the tool)
 
 ```bash
-cd ".claude/skills/codehair" && python -B -m unittest discover -s tests      # 108 tests
-python -B -m bench.mutation                                                   # every rule must go red for its own mutation: 53 of 53
+cd ".claude/skills/codehair" && python -B -m unittest discover -s tests      # 110 tests
+python -B -m bench.mutation                                                   # every rule must go red for its own mutation: 55 of 55
 ```
 
 A new rule needs a mutation case and a test; a rule nobody has seen go red is decoration. Never write into a package

@@ -198,6 +198,42 @@ class RealWorldFalsePositives(Fixture):
         code, report, _ = self.verify()
         self.assertEqual(self.rules(report).get("CH-PKG-005"), "blocker")
 
+    def test_fomod_schema_order_and_required_children_are_blockers(self):
+        # Missives 2026 0.5.7: Vortex refused the installer with Sch_InvalidElementContentExpecting; MO2 did not care.
+        good = fixtures.MODULE_XML
+        code, report, _ = self.verify()
+        self.assertNotIn("CH-PKG-017", self.rules(report))
+        flipped = good.replace(b"<description>core</description>",
+                               b'<conditionFlags><flag name="a">1</flag></conditionFlags><description>core</description>')
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", flipped)
+        code, report, _ = self.verify()
+        self.assertEqual(self.rules(report).get("CH-PKG-017"), "blocker")
+        # a plugin with neither <files> nor <conditionFlags> is invalid; either one alone is valid
+        bare = good.split(b"<files>")[0] + (b'<typeDescriptor><type name="Optional"/></typeDescriptor></plugin>'
+                                            b"</plugins></group></optionalFileGroups></installStep></installSteps></config>")
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", bare)
+        code, report, _ = self.verify()
+        self.assertEqual(self.rules(report).get("CH-PKG-017"), "blocker")
+        flags_only = bare.replace(b"<typeDescriptor>",
+                                  b'<conditionFlags><flag name="a">1</flag></conditionFlags><typeDescriptor>', 1)
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", flags_only)
+        code, report, _ = self.verify()
+        self.assertNotIn("CH-PKG-017", self.rules(report))
+        # an empty <files/> is legal in the schema (lxml agrees), so it must not be reported
+        empty = good.replace(b'<file source="options\\optional.esp" destination=""/>', b"")
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", empty)
+        code, report, _ = self.verify()
+        self.assertNotIn("CH-PKG-017", self.rules(report))
+
+    def test_fomod_flag_dependency_on_a_flag_nothing_sets(self):
+        xml = fixtures.MODULE_XML.replace(
+            b'<installStep name="Main">',
+            b'<installStep name="Main"><visible><flagDependency flag="ghost" value="On"/></visible>')
+        fixtures.write(self.pkg, "fomod/ModuleConfig.xml", xml)
+        code, report, _ = self.verify()
+        self.assertEqual(self.rules(report).get("CH-PKG-018"), "major")
+        self.assertNotIn("CH-PKG-017", self.rules(report))
+
     def test_fomod_inside_a_source_tree_is_not_an_installer(self):
         fixtures.write(self.pkg, "source/Mod/installer/fomod/ModuleConfig.xml",
                        fixtures.MODULE_XML.replace(b"options\\optional.esp", b"options\\gone.esp"))

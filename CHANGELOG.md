@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.0 — the FOMOD installer schema (Vortex and MO2)
+
+Two rules for the one file every mod manager reads before it installs anything, `fomod/ModuleConfig.xml`. Found by a
+real failure: Missives 2026 0.5.7 installed in Mod Organizer 2 and died in Vortex with
+`Sch_InvalidElementContentExpecting (Line 15/21/27/83)`, because Vortex validates the file against the ModConfig 5.0
+schema and MO2 does not. `CH-PKG-008` (well-formed XML) passed it.
+
+- **`CH-PKG-017`** (blocker): the element tree breaks the ModConfig 5.0 content models: `<conditionFlags>` before
+  `<description>`, a `<plugin>` with neither `<files>` nor `<conditionFlags>`, a missing required attribute
+  (`name`, `source`, `flag`...), a value outside an enumeration (`type`, `state`, `operator`, `order`), an element where
+  none is allowed. The models are a stdlib transcription of the published `ModConfig5.0.xsd` (no lxml dependency) and
+  were checked against lxml + the real schema on 36 real FOMODs: 36 of 36 agree, and the two bugs that run found
+  (an empty `<files/>` is legal; `<conditionalFileInstalls>`) are fixed and tested. Findings name the path
+  (`installSteps/installStep 'X'/.../plugin 'Y'`), since ElementTree keeps no line numbers.
+- **`CH-PKG-018`** (major): a `<flagDependency>` on a flag/value pair that no `<conditionFlags>` sets, so the option or
+  file pattern behind it can never appear in any manager.
+- The test fixture's `ModuleConfig.xml` is now schema-valid (it lacked `moduleName` and `typeDescriptor`).
+- 55 rules, mutation gate 55/55; 110 tests.
+
 ## 0.9.0 — one tool: the standalone mod-issue-finder moves in
 
 CodeHair is now the only tool. The standalone `mod-issue-finder` is retired (its repo is archived); everything it did

@@ -220,6 +220,35 @@ def fomod_destinations(ctx):
     return out
 
 
+@rule("CH-PKG-017")
+def fomod_schema(ctx):
+    entry = fomod.installer(ctx, fomod.MODULE_CONFIG)
+    if entry is None:
+        return []
+    root, error = fomod.parse(ctx, entry)
+    if error:
+        return []  # CH-PKG-008 reports it
+    return [Finding("CH-PKG-017", "blocker", "FOMOD breaks the installer schema: " + message,
+                    "At {}. Vortex validates ModuleConfig.xml against the ModConfig 5.0 schema and "
+                    "fails the install; Mod Organizer 2 does not, so this passes an MO2 test.".format(path),
+                    entry.path, "MEASURED") for path, message in fomod.schema_errors(root)]
+
+
+@rule("CH-PKG-018")
+def fomod_flags_never_set(ctx):
+    entry = fomod.installer(ctx, fomod.MODULE_CONFIG)
+    if entry is None:
+        return []
+    root, error = fomod.parse(ctx, entry)
+    if error:
+        return []
+    return [Finding("CH-PKG-018", "major",
+                    "FOMOD reads a flag nothing sets: {} = {}".format(flag, value),
+                    "A <flagDependency> needs {!r} = {!r} but no <flag> sets that pair, so what it guards "
+                    "can never appear.".format(flag, value), entry.path, "MEASURED")
+            for flag, value in fomod.flag_issues(root)]
+
+
 @rule("CH-PKG-011")
 def private_plugins(ctx):
     private = set(ctx.cfg.get("private_plugins") or [])

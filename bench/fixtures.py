@@ -29,11 +29,11 @@ PSC = b"Scriptname TestScript\n"
 INFO_XML = (b'<?xml version="1.0" encoding="utf-8"?>\n'
             b"<fomod><Name>Test Mod</Name><Author>Test</Author><Version>1.0.0</Version></fomod>\n")
 MODULE_XML = (b'<?xml version="1.0" encoding="utf-8"?>\n'
-              b'<config><installSteps><installStep name="Main">'
+              b'<config><moduleName>Test</moduleName><installSteps><installStep name="Main">'
               b'<optionalFileGroups><group name="Options" type="SelectExactlyOne"><plugins>'
               b'<plugin name="Core"><description>core</description><files>'
               b'<file source="options\\optional.esp" destination=""/>'
-              b"</files></plugin></plugins></group></optionalFileGroups>"
+              b'</files><typeDescriptor><type name="Optional"/></typeDescriptor></plugin></plugins></group></optionalFileGroups>'
               b"</installStep></installSteps></config>\n")
 
 

@@ -57,6 +57,18 @@ RULES = {rule.id: rule for rule in (
     _r("CH-PKG-008", "FOMOD XML does not parse", "blocker", "MEASURED", 0,
        "ModuleConfig.xml or Info.xml is not well-formed XML, so no mod manager can read it",
        "xml.etree parse of each fomod XML"),
+    _r("CH-PKG-017", "FOMOD breaks the installer schema (Vortex refuses it)", "blocker", "MEASURED", 0,
+       "<root>/fomod/ModuleConfig.xml is well-formed but does not follow the ModConfig 5.0 content models: an "
+       "element out of order (<conditionFlags> before <description>), a <plugin> with neither <files> nor "
+       "<conditionFlags>, an empty <files/>, a missing required attribute or a value outside an enumeration. "
+       "Vortex validates against the schema and fails the whole install (`Sch_InvalidElementContentExpecting`); "
+       "Mod Organizer 2 is forgiving, so this is invisible on an MO2 test",
+       "fomod/ModuleConfig.xml element tree against the ModConfig 5.0 content models"),
+    _r("CH-PKG-018", "FOMOD reads a flag that nothing sets", "major", "MEASURED", 0,
+       "a <flagDependency flag=\"x\" value=\"y\"> in ModuleConfig.xml names a flag/value pair that no "
+       "<conditionFlags><flag> sets, so the option, step or file pattern behind it can never be true in any "
+       "mod manager",
+       "fomod/ModuleConfig.xml flagDependency and flag elements"),
     _r("CH-PKG-009", "No readme or no license at the package root", "minor", "MEASURED", 0,
        "in the release profile only: no entry at the package root is named readme* and none is "
        "named license*/licence*/copying*. profile=installed records a note instead, because an "

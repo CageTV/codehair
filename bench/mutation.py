@@ -79,6 +79,24 @@ def _m_pkg008(root):
     fixtures.write(root, "fomod/ModuleConfig.xml", b"<config><unclosed>")
 
 
+def _m_pkg017(root):
+    # the Missives 2026 0.5.7 shape: conditionFlags before description, which Vortex refuses
+    xml = fixtures.MODULE_XML.replace(
+        b"<description>core</description>",
+        b'<conditionFlags><flag name="a">1</flag></conditionFlags><description>core</description>')
+    fixtures.write(root, "fomod/ModuleConfig.xml", xml)
+
+
+def _m_pkg018(root):
+    xml = fixtures.MODULE_XML.replace(
+        b"</installStep>", b'<visible><flagDependency flag="ghost" value="On"/></visible></installStep>', 1)
+    # <visible> must come first in an installStep, so put it there
+    xml = fixtures.MODULE_XML.replace(
+        b'<installStep name="Main">',
+        b'<installStep name="Main"><visible><flagDependency flag="ghost" value="On"/></visible>')
+    fixtures.write(root, "fomod/ModuleConfig.xml", xml)
+
+
 def _m_pkg009(root):
     fixtures.remove(root, "readme.txt")
     fixtures.remove(root, "License.txt")
@@ -352,6 +370,7 @@ CASES = {
     "CH-PKG-004": _m_pkg004, "CH-PKG-005": _m_pkg005, "CH-PKG-006": _m_pkg006,
     "CH-PKG-007": _m_pkg007, "CH-PKG-008": _m_pkg008, "CH-PKG-009": _m_pkg009,
     "CH-PKG-011": _m_pkg011, "CH-PKG-012": _m_pkg012,
+    "CH-PKG-017": _m_pkg017, "CH-PKG-018": _m_pkg018,
     "CH-PLG-001": _m_plg001, "CH-PLG-002": _m_plg002, "CH-PLG-003": _m_plg003,
     "CH-PLG-004": _m_plg004, "CH-PLG-005": _m_plg005,
     "CH-PLG-006": _m_plg006, "CH-PLG-007": _m_plg007, "CH-PLG-008": _m_plg008,

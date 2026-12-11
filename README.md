@@ -19,7 +19,7 @@ package   : C:/releases/TestMod
             11 files (48.2 KiB), 2 plugin(s), 1 compiled script(s), 1 mesh(es)
 baseline  : SHIPPED-MANIFEST.json
 changes   : 1 changed, 3 new, 0 removed, 7 unchanged
-checks    : 53 rules ran, 2 could not check
+checks    : 55 rules ran, 2 could not check
 
 BLOCKER (1)
   CH-PLG-002  Master neither vanilla, shipped, nor declared: Requiem.esp  TestMod.esp  [MEASURED]
@@ -81,7 +81,7 @@ python bench/run_bench.py bench/labels.jsonl        # accuracy, once releases ar
 Exit 3 is not a pass. It is the honest answer when part of the review never happened, and
 `--strict` is how a release gate asks for it.
 
-## What Tier 0 checks (53 rules)
+## What Tier 0 checks (55 rules)
 
 Package: unsafe paths, case-only collisions, shipped native source, build artefacts, junk files,
 FOMOD sources that resolve to nothing, FOMOD destinations that escape `Data/`, an empty package,
@@ -200,8 +200,8 @@ instead of major. Leave it unset for a release gate, where a master nobody ships
 
 - **Not a verdict on the game.** Author-tested behaviour outranks any file read. Tier 0 findings
   are file facts; nothing here is a claim about what happens in Skyrim.
-- **Not complete.** 53 rules is a floor, not a ceiling: read the *Could not check* section every
-  run. A clean exit 0 means "none of these 53 rules objected", never "this mod is correct".
+- **Not complete.** 55 rules is a floor, not a ceiling: read the *Could not check* section every
+  run. A clean exit 0 means "none of these 55 rules objected", never "this mod is correct".
 - **Not an accuracy claim.** No release has been labelled yet, so precision and recall are
   **unmeasured** — see [docs/ACCURACY.md](docs/ACCURACY.md).
 
