@@ -1,5 +1,5 @@
 name: CodeHair verify
-description: Verify a Skyrim mod package and upload the reports. Scaffold: not yet run on a real pull request.
+description: "Verify a Skyrim mod package and upload the reports. Scaffold: not yet run on a real pull request."
 inputs:
   package:
     description: Folder or zip to verify, relative to the repository root.
@@ -22,13 +22,21 @@ runs:
   steps:
     - name: Verify
       shell: bash
+      # Inputs reach the script as environment variables, never pasted into its text: a value containing `"` or
+      # `$(...)` (a branch name, a PR title passed through by a caller's workflow) is then data, not shell code.
+      env:
+        CH_PACKAGE: ${{ inputs.package }}
+        CH_BASELINE: ${{ inputs.baseline }}
+        CH_EXPECT_VERSION: ${{ inputs.expect-version }}
+        CH_CONFIG: ${{ inputs.config }}
+        CH_FAIL_ON: ${{ inputs.fail-on }}
       run: |
         set -euo pipefail
-        args=(verify "${{ inputs.package }}" --json codehair-report.json --markdown codehair-report.md)
-        if [ -n "${{ inputs.baseline }}" ]; then args+=(--baseline "${{ inputs.baseline }}"); fi
-        if [ -n "${{ inputs.expect-version }}" ]; then args+=(--expect-version "${{ inputs.expect-version }}"); fi
-        if [ -n "${{ inputs.config }}" ]; then args+=(--config "${{ inputs.config }}"); fi
-        args+=(--fail-on "${{ inputs.fail-on }}")
+        args=(verify "$CH_PACKAGE" --json codehair-report.json --markdown codehair-report.md)
+        if [ -n "$CH_BASELINE" ]; then args+=(--baseline "$CH_BASELINE"); fi
+        if [ -n "$CH_EXPECT_VERSION" ]; then args+=(--expect-version "$CH_EXPECT_VERSION"); fi
+        if [ -n "$CH_CONFIG" ]; then args+=(--config "$CH_CONFIG"); fi
+        args+=(--fail-on "$CH_FAIL_ON")
         python -m codehair "${args[@]}"
     - name: Upload reports
       if: always()
