@@ -1624,7 +1624,16 @@ def bsa_extract_scripts(path: Path, dest: Path):
                 if not raw:
                     problems.append(f"{path.name}: {folder}\\{name} came out empty")
                     continue
-                target = dest / folder.replace("\\", os.sep) / name
+                # Judged on the TEXT first: a name with .., a drive, a colon, a leading separator or a UNC prefix would
+                # write outside the scratch folder, and resolving \\host\share\x would make Windows contact that host.
+                parts = re.split(r"[\\\\/]", folder + "\\" + name)
+                if any(part in ("", ".", "..") or ":" in part for part in parts):
+                    problems.append(f"{path.name}: {folder}\\{name}: refused, the name leaves the extraction folder")
+                    continue
+                target = dest.joinpath(*parts).resolve()
+                if dest.resolve() not in target.parents:     # second guard: a link inside the scratch folder
+                    problems.append(f"{path.name}: {folder}\\{name}: refused, the name leaves the extraction folder")
+                    continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(raw)
                 n += 1
